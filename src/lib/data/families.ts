@@ -1,0 +1,120 @@
+import "server-only";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { families, followUps, people } from "@/db/schema";
+import { hasArea, type CurrentUser } from "../auth";
+import { normalizeName, onlyDigits } from "../text";
+
+export type FamilySummary = {
+  id: string;
+  code: number;
+  status: "RAPIDO" | "COMPLETO";
+  neighborhood: string | null;
+  responsibleName: string | null;
+  members: number;
+};
+
+// Busca por nome (sem acento), CPF, telefone ou número da ficha.
+export async function searchFamilies(q: string): Promise<FamilySummary[]> {
+  const digits = onlyDigits(q);
+  const name = normalizeName(q);
+
+  let filter;
+  if (q && digits.length === q.replace(/[\s.\-()/]/g, "").length) {
+    filter = or(
+      digits.length <= 6 ? eq(families.code, Number(digits)) : undefined,
+      digits.length >= 4 ? ilike(people.cpf, `%${digits}%`) : undefined,
+      digits.length >= 4 ? ilike(families.phone, `%${digits}%`) : undefined,
+    );
+  } else if (name) {
+    filter = ilike(people.searchName, `%${name}%`);
+  }
+
+  // Famílias que têm algum membro (ou dado da família) batendo com a busca.
+  const matches = db
+    .selectDistinct({ id: families.id })
+    .from(families)
+    .leftJoin(people, eq(people.familyId, families.id))
+    .where(filter);
+
+  const rows = await db
+    .select({
+      id: families.id,
+      code: families.code,
+      status: families.status,
+      neighborhood: families.neighborhood,
+      responsibleName: sql<string | null>`max(${people.fullName}) filter (where ${people.isResponsible})`,
+      members: count(people.id),
+    })
+    .from(families)
+    .leftJoin(people, eq(people.familyId, families.id))
+    .where(inArray(families.id, matches))
+    .groupBy(families.id)
+    .orderBy(desc(families.updatedAt))
+    .limit(30);
+
+  return rows;
+}
+
+// Mesmo nome já cadastrado: provável duplicidade.
+export async function findPossibleDuplicates(fullNames: string[]) {
+  const names = [...new Set(fullNames.map(normalizeName).filter(Boolean))];
+  if (names.length === 0) return [];
+  return db
+    .select({
+      personId: people.id,
+      fullName: people.fullName,
+      birthDate: people.birthDate,
+      familyId: people.familyId,
+      familyCode: families.code,
+    })
+    .from(people)
+    .innerJoin(families, eq(families.id, people.familyId))
+    .where(inArray(people.searchName, names))
+    .limit(10);
+}
+
+export async function findPersonByCpf(cpf: string) {
+  return db.query.people.findFirst({
+    where: eq(people.cpf, cpf),
+    columns: { id: true, fullName: true, familyId: true },
+  });
+}
+
+// Ficha completa. Dados sociais só para quem é da área de CADASTRO.
+export async function getFamily(id: string, user: CurrentUser) {
+  const canSeeSocial = hasArea(user, "CADASTRO");
+
+  const family = await db.query.families.findFirst({
+    where: eq(families.id, id),
+    with: {
+      people: { orderBy: [desc(people.isResponsible), asc(people.birthDate)] },
+      followUps: {
+        orderBy: [desc(followUps.date), desc(followUps.createdAt)],
+        with: { user: { columns: { name: true } } },
+      },
+      enrollments: true,
+    },
+  });
+  if (!family) return null;
+
+  if (!canSeeSocial) {
+    return {
+      ...family,
+      incomeRange: null,
+      housing: null,
+      governmentBenefits: null,
+      socialNotes: null,
+      followUps: [],
+      enrollments: [],
+      canSeeSocial,
+    };
+  }
+  return { ...family, canSeeSocial };
+}
+
+export async function getPerson(familyId: string, personId: string) {
+  return db.query.people.findFirst({
+    where: and(eq(people.id, personId), eq(people.familyId, familyId)),
+  });
+}

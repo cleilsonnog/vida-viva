@@ -1,0 +1,188 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Badge, ButtonLink, Card, Loading } from "@/components/ui";
+import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
+import {
+  FOLLOW_UP_LABELS,
+  GENDER_LABELS,
+  HOUSING_LABELS,
+  INCOME_LABELS,
+  RELATIONSHIP_LABELS,
+} from "@/lib/constants";
+import { getFamily } from "@/lib/data/families";
+import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
+import { FollowUpForm } from "./follow-up-form";
+import { RemovePersonButton } from "./remove-person-button";
+
+export const metadata: Metadata = { title: "Ficha da família" };
+
+export default function FamilyPage(props: PageProps<"/familias/[id]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <FamilyDetail {...props} />
+    </Suspense>
+  );
+}
+
+async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]">) {
+  const [{ id }, query, user] = await Promise.all([params, searchParams, requireUser()]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const family = await getFamily(id, user);
+  if (!family) notFound();
+
+  const responsible = family.people.find((p) => p.isResponsible);
+  const canEditFamily = hasArea(user, "CADASTRO");
+  const canRemove = isCoordinator(user, "CADASTRO");
+  const address = [
+    [family.street, family.number].filter(Boolean).join(", "),
+    family.neighborhood,
+    family.city,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="space-y-6">
+      {query.novo && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+          Cadastro salvo! Anote no cartão da família: <strong>ficha nº {family.code}</strong>.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
+          <h1 className="text-2xl font-semibold">{responsible?.fullName ?? "Família sem responsável"}</h1>
+          <div className="mt-1 flex gap-2">
+            {family.status === "RAPIDO" ? (
+              <Badge tone="amber">Cadastro rápido — completar</Badge>
+            ) : (
+              <Badge tone="emerald">Cadastro completo</Badge>
+            )}
+          </div>
+        </div>
+        {canEditFamily && (
+          <ButtonLink href={`/familias/${family.id}/editar`} variant="secondary">
+            Editar ficha
+          </ButtonLink>
+        )}
+      </div>
+
+      <Card>
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <Info label="Telefone" value={formatPhone(family.phone)} />
+          <Info label="Endereço" value={address} />
+          {family.reference && <Info label="Referência" value={family.reference} />}
+          <Info
+            label="Consentimento (LGPD)"
+            value={family.consentAt ? `Registrado em ${formatDate(family.consentAt)}` : "Não registrado"}
+          />
+          {family.canSeeSocial && (
+            <>
+              <Info label="Renda familiar" value={family.incomeRange ? INCOME_LABELS[family.incomeRange] : ""} />
+              <Info label="Moradia" value={family.housing ? HOUSING_LABELS[family.housing] : ""} />
+              <Info label="Benefícios do governo" value={family.governmentBenefits ?? ""} />
+              {family.socialNotes && (
+                <div className="sm:col-span-2">
+                  <dt className="font-medium text-stone-500">Observações sociais</dt>
+                  <dd className="mt-1 whitespace-pre-line">{family.socialNotes}</dd>
+                </div>
+              )}
+            </>
+          )}
+        </dl>
+      </Card>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-lg font-medium">Pessoas da casa ({family.people.length})</h2>
+          <ButtonLink href={`/familias/${family.id}/membros/novo`} variant="secondary">
+            + Adicionar pessoa
+          </ButtonLink>
+        </div>
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {family.people.map((p) => {
+            const age = ageFrom(p.birthDate);
+            const sizes = [
+              p.shirtSize && `Camisa ${p.shirtSize}`,
+              p.pantsSize && `Calça ${p.pantsSize}`,
+              p.shoeSize && `Calçado ${p.shoeSize}`,
+            ].filter(Boolean);
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {p.fullName}{" "}
+                    <span className="font-normal text-stone-500">
+                      · {RELATIONSHIP_LABELS[p.relationship]}
+                    </span>
+                  </p>
+                  <p className="text-sm text-stone-600">
+                    {[
+                      age !== null && `${age} ${age === 1 ? "ano" : "anos"}`,
+                      p.gender && GENDER_LABELS[p.gender],
+                      p.cpf && `CPF ${formatCpf(p.cpf)}`,
+                      ...sizes,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Sem dados complementares"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-sm">
+                  <Link
+                    href={`/familias/${family.id}/membros/${p.id}`}
+                    className="text-emerald-800 underline"
+                  >
+                    Editar
+                  </Link>
+                  {canRemove && !p.isResponsible && (
+                    <RemovePersonButton familyId={family.id} personId={p.id} name={p.fullName} />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {family.canSeeSocial && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-medium">Acompanhamento</h2>
+          <Card>
+            <FollowUpForm familyId={family.id} />
+          </Card>
+          {family.followUps.length === 0 ? (
+            <p className="text-sm text-stone-600">Nenhum acompanhamento registrado.</p>
+          ) : (
+            <ol className="space-y-3">
+              {family.followUps.map((f) => (
+                <li key={f.id} className="rounded-xl border border-stone-200 bg-white p-4">
+                  <p className="text-sm text-stone-500">
+                    {formatDate(f.date)} · {FOLLOW_UP_LABELS[f.type]} · {f.user.name}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line">{f.notes}</p>
+                  {f.nextStep && (
+                    <p className="mt-2 text-sm">
+                      <strong>Próximo passo:</strong> {f.nextStep}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="font-medium text-stone-500">{label}</dt>
+      <dd className="mt-1">{value || "—"}</dd>
+    </div>
+  );
+}

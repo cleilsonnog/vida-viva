@@ -1,0 +1,430 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+// Áreas da ação. Novas áreas (SAUDE, BELEZA, JURIDICO) entram aqui depois.
+export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS"]);
+export const areaRoleEnum = pgEnum("area_role", ["COORDENADOR", "VOLUNTARIO"]);
+
+export const registrationStatusEnum = pgEnum("registration_status", [
+  "RAPIDO", // feito no dia, só o essencial
+  "COMPLETO",
+]);
+export const incomeRangeEnum = pgEnum("income_range", [
+  "SEM_RENDA",
+  "ATE_MEIO_SM",
+  "MEIO_A_1_SM",
+  "1_A_2_SM",
+  "ACIMA_2_SM",
+  "NAO_INFORMADO",
+]);
+export const housingEnum = pgEnum("housing", [
+  "PROPRIA",
+  "ALUGADA",
+  "CEDIDA",
+  "OCUPACAO",
+  "SITUACAO_DE_RUA",
+  "OUTRO",
+]);
+export const genderEnum = pgEnum("gender", ["FEMININO", "MASCULINO"]);
+export const relationshipEnum = pgEnum("relationship", [
+  "RESPONSAVEL",
+  "CONJUGE",
+  "FILHO",
+  "ENTEADO",
+  "NETO",
+  "PAI_MAE",
+  "IRMAO",
+  "OUTRO",
+]);
+export const followUpTypeEnum = pgEnum("follow_up_type", [
+  "VISITA",
+  "LIGACAO",
+  "ATENDIMENTO",
+  "OUTRO",
+]);
+
+export const itemGenderEnum = pgEnum("item_gender", ["FEMININO", "MASCULINO", "UNISSEX"]);
+export const ageGroupEnum = pgEnum("age_group", ["BEBE", "INFANTIL", "JUVENIL", "ADULTO", "TODAS"]);
+export const sizeTypeEnum = pgEnum("size_type", ["ROUPA", "ROUPA_INFANTIL", "CALCADO", "NENHUM"]);
+export const movementTypeEnum = pgEnum("movement_type", [
+  "ENTRADA_DOACAO",
+  "ENTRADA_COMPRA",
+  "SAIDA_ENTREGA",
+  "AJUSTE_CONTAGEM",
+  "DESCARTE",
+]);
+export const enrollmentStatusEnum = pgEnum("enrollment_status", [
+  "EM_AVALIACAO",
+  "ATIVA",
+  "PAUSADA",
+  "ENCERRADA",
+]);
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+// ---------------------------------------------------------------------------
+// Voluntários e acesso
+// ---------------------------------------------------------------------------
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+export const userAreas = pgTable(
+  "user_areas",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    area: areaEnum("area").notNull(),
+    role: areaRoleEnum("role").notNull().default("VOLUNTARIO"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.area] })],
+);
+
+// ---------------------------------------------------------------------------
+// Eventos (cada edição da ação social, ex.: 12/12/2026)
+// ---------------------------------------------------------------------------
+
+export const events = pgTable("events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  date: date("date").notNull(),
+  notes: text("notes"),
+  active: boolean("active").notNull().default(false),
+  ...timestamps,
+});
+
+// ---------------------------------------------------------------------------
+// Famílias e membros
+// ---------------------------------------------------------------------------
+
+export const families = pgTable(
+  "families",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Número curto da ficha, para escrever no cartão / QR code.
+    code: serial("code").notNull().unique(),
+    status: registrationStatusEnum("status").notNull().default("RAPIDO"),
+    phone: text("phone"),
+    street: text("street"),
+    number: text("number"),
+    neighborhood: text("neighborhood"),
+    city: text("city"),
+    reference: text("reference"),
+    incomeRange: incomeRangeEnum("income_range").notNull().default("NAO_INFORMADO"),
+    housing: housingEnum("housing"),
+    governmentBenefits: text("government_benefits"),
+    // Notas sociais: visíveis só para a área de CADASTRO.
+    socialNotes: text("social_notes"),
+    consentAt: timestamp("consent_at", { withTimezone: true }),
+    consentVersion: text("consent_version"),
+    consentCollectedBy: uuid("consent_collected_by").references(() => users.id),
+    firstEventId: uuid("first_event_id").references(() => events.id),
+    createdBy: uuid("created_by").references(() => users.id),
+    ...timestamps,
+  },
+  (t) => [index("families_phone_idx").on(t.phone)],
+);
+
+export const people = pgTable(
+  "people",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    // Nome sem acento e minúsculo, usado na busca.
+    searchName: text("search_name").notNull(),
+    cpf: text("cpf").unique(),
+    birthDate: date("birth_date"),
+    gender: genderEnum("gender"),
+    relationship: relationshipEnum("relationship").notNull().default("OUTRO"),
+    isResponsible: boolean("is_responsible").notNull().default(false),
+    // Tamanhos: ajudam a separar roupas e prever demanda.
+    shirtSize: text("shirt_size"),
+    pantsSize: text("pants_size"),
+    shoeSize: text("shoe_size"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [
+    index("people_family_idx").on(t.familyId),
+    index("people_search_name_idx").on(t.searchName),
+    // No máximo um responsável por família.
+    uniqueIndex("people_one_responsible_idx").on(t.familyId).where(sql`${t.isResponsible}`),
+  ],
+);
+
+export const followUps = pgTable(
+  "follow_ups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id, { onDelete: "cascade" }),
+    type: followUpTypeEnum("type").notNull(),
+    date: date("date").notNull(),
+    notes: text("notes").notNull(),
+    nextStep: text("next_step"),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index("follow_ups_family_idx").on(t.familyId)],
+);
+
+// ---------------------------------------------------------------------------
+// Estoque (mesmo motor para ROUPAS, KIDS e CESTAS)
+// ---------------------------------------------------------------------------
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    area: areaEnum("area").notNull(),
+    name: text("name").notNull(),
+    sizeType: sizeTypeEnum("size_type").notNull().default("NENHUM"),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [uniqueIndex("categories_area_name_idx").on(t.area, t.name)],
+);
+
+// Variante controlada no estoque: "Camiseta / Feminino / Adulto / M".
+export const items = pgTable(
+  "items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+    gender: itemGenderEnum("gender").notNull().default("UNISSEX"),
+    ageGroup: ageGroupEnum("age_group").notNull().default("TODAS"),
+    size: text("size").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex("items_variant_idx").on(t.categoryId, t.gender, t.ageGroup, t.size),
+  ],
+);
+
+export const donationBatches = pgTable("donation_batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  area: areaEnum("area").notNull(),
+  receivedAt: date("received_at").notNull(),
+  donor: text("donor"),
+  notes: text("notes"),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamps.createdAt,
+});
+
+// Entrega para uma pessoa (roupas/brinquedos) ou família (cesta).
+export const distributions = pgTable(
+  "distributions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    area: areaEnum("area").notNull(),
+    eventId: uuid("event_id").references(() => events.id),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id),
+    personId: uuid("person_id").references(() => people.id),
+    // Só para CESTAS: primeiro dia do mês de referência.
+    referenceMonth: date("reference_month"),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    // Exceção ao limite liberada por um coordenador.
+    overrideBy: uuid("override_by").references(() => users.id),
+    overrideReason: text("override_reason"),
+    notes: text("notes"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("distributions_person_event_idx").on(t.personId, t.eventId),
+    // Uma cesta por família por mês, garantido pelo banco.
+    uniqueIndex("distributions_basket_month_idx")
+      .on(t.familyId, t.referenceMonth)
+      .where(sql`${t.area} = 'CESTAS'`),
+  ],
+);
+
+export const distributionLines = pgTable(
+  "distribution_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    distributionId: uuid("distribution_id")
+      .notNull()
+      .references(() => distributions.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [check("distribution_lines_quantity_positive", sql`${t.quantity} > 0`)],
+);
+
+// O saldo do estoque é a soma destas movimentações. Nunca se edita um saldo.
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id),
+    quantity: integer("quantity").notNull(), // + entrada, - saída
+    type: movementTypeEnum("type").notNull(),
+    eventId: uuid("event_id").references(() => events.id),
+    batchId: uuid("batch_id").references(() => donationBatches.id),
+    distributionId: uuid("distribution_id").references(() => distributions.id, {
+      onDelete: "cascade",
+    }),
+    notes: text("notes"),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("stock_movements_item_idx").on(t.itemId),
+    check("stock_movements_quantity_not_zero", sql`${t.quantity} <> 0`),
+  ],
+);
+
+// Limite por pessoa num evento. categoryId nulo = limite total da área.
+export const distributionRules = pgTable(
+  "distribution_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    area: areaEnum("area").notNull(),
+    categoryId: uuid("category_id").references(() => categories.id),
+    maxPerPerson: integer("max_per_person").notNull(),
+  },
+  (t) => [
+    // Sem duplicar regra, inclusive a de total (categoryId nulo).
+    unique("distribution_rules_unique").on(t.eventId, t.area, t.categoryId).nullsNotDistinct(),
+    check("distribution_rules_max_positive", sql`${t.maxPerPerson} > 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Programa de cestas básicas
+// ---------------------------------------------------------------------------
+
+export const basketEnrollments = pgTable(
+  "basket_enrollments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id, { onDelete: "cascade" }),
+    status: enrollmentStatusEnum("status").notNull().default("EM_AVALIACAO"),
+    startDate: date("start_date"),
+    endDate: date("end_date"),
+    reason: text("reason"),
+    approvedBy: uuid("approved_by").references(() => users.id),
+    ...timestamps,
+  },
+  (t) => [
+    // Uma inscrição em aberto por família.
+    uniqueIndex("basket_enrollments_open_idx")
+      .on(t.familyId)
+      .where(sql`${t.status} <> 'ENCERRADA'`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Auditoria (LGPD): quem fez o quê
+// ---------------------------------------------------------------------------
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id"),
+    details: jsonb("details"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index("audit_logs_entity_idx").on(t.entity, t.entityId)],
+);
+
+// ---------------------------------------------------------------------------
+// Relações (para db.query)
+// ---------------------------------------------------------------------------
+
+export const usersRelations = relations(users, ({ many }) => ({
+  areas: many(userAreas),
+}));
+
+export const userAreasRelations = relations(userAreas, ({ one }) => ({
+  user: one(users, { fields: [userAreas.userId], references: [users.id] }),
+}));
+
+export const familiesRelations = relations(families, ({ many }) => ({
+  people: many(people),
+  followUps: many(followUps),
+  enrollments: many(basketEnrollments),
+}));
+
+export const peopleRelations = relations(people, ({ one }) => ({
+  family: one(families, { fields: [people.familyId], references: [families.id] }),
+}));
+
+export const followUpsRelations = relations(followUps, ({ one }) => ({
+  family: one(families, { fields: [followUps.familyId], references: [families.id] }),
+  user: one(users, { fields: [followUps.userId], references: [users.id] }),
+}));
+
+export const basketEnrollmentsRelations = relations(basketEnrollments, ({ one }) => ({
+  family: one(families, { fields: [basketEnrollments.familyId], references: [families.id] }),
+}));
+
+export const categoriesRelations = relations(categories, ({ many }) => ({
+  items: many(items),
+}));
+
+export const itemsRelations = relations(items, ({ one }) => ({
+  category: one(categories, { fields: [items.categoryId], references: [categories.id] }),
+}));

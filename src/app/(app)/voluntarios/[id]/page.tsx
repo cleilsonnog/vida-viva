@@ -1,0 +1,35 @@
+import { eq } from "drizzle-orm";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { Loading, PageHeader } from "@/components/ui";
+import { requireAdmin } from "@/lib/auth";
+import { updateUser } from "../actions";
+import { UserForm } from "../user-form";
+
+export const metadata: Metadata = { title: "Editar voluntário" };
+
+export default function EditUserPage({ params }: PageProps<"/voluntarios/[id]">) {
+  return (
+    <>
+      <PageHeader title="Editar voluntário" />
+      <Suspense fallback={<Loading />}>
+        <EditUser params={params} />
+      </Suspense>
+    </>
+  );
+}
+
+async function EditUser({ params }: { params: PageProps<"/voluntarios/[id]">["params"] }) {
+  const [{ id }] = await Promise.all([params, requireAdmin()]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, id),
+    columns: { id: true, name: true, email: true, isAdmin: true, active: true },
+    with: { areas: { columns: { area: true, role: true } } },
+  });
+  if (!user) notFound();
+  return <UserForm action={updateUser.bind(null, user.id)} user={user} />;
+}

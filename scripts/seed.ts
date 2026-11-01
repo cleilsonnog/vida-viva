@@ -1,0 +1,67 @@
+// Cria o primeiro administrador e o catálogo inicial. Pode rodar mais de uma vez.
+// Uso: npm run db:seed
+import "dotenv/config";
+import bcrypt from "bcryptjs";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import * as schema from "../src/db/schema";
+
+type SizeType = (typeof schema.sizeTypeEnum.enumValues)[number];
+type Area = (typeof schema.areaEnum.enumValues)[number];
+
+const CATEGORIES: { area: Area; name: string; sizeType: SizeType }[] = [
+  { area: "ROUPAS", name: "Camiseta / Blusa", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Camisa", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Calça", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Bermuda / Short", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Saia", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Vestido", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Agasalho / Casaco", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Roupa íntima", sizeType: "ROUPA" },
+  { area: "ROUPAS", name: "Roupa de bebê", sizeType: "ROUPA_INFANTIL" },
+  { area: "ROUPAS", name: "Calçado", sizeType: "CALCADO" },
+  { area: "ROUPAS", name: "Acessório (bolsa, cinto, boné)", sizeType: "NENHUM" },
+  { area: "ROUPAS", name: "Cama, mesa e banho", sizeType: "NENHUM" },
+  { area: "KIDS", name: "Brinquedo", sizeType: "NENHUM" },
+  { area: "KIDS", name: "Livro / Material escolar", sizeType: "NENHUM" },
+  { area: "CESTAS", name: "Cesta básica", sizeType: "NENHUM" },
+];
+
+async function main() {
+  const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD, DATABASE_URL } = process.env;
+  if (!DATABASE_URL) throw new Error("Defina DATABASE_URL no .env");
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 8) {
+    throw new Error("Defina ADMIN_EMAIL e ADMIN_PASSWORD (mín. 8 caracteres) no .env");
+  }
+
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const db = drizzle({ client: pool, schema });
+
+  await db
+    .insert(schema.users)
+    .values({
+      name: ADMIN_NAME || "Administrador",
+      email: ADMIN_EMAIL.toLowerCase(),
+      passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10),
+      isAdmin: true,
+    })
+    .onConflictDoNothing({ target: schema.users.email });
+
+  await db.insert(schema.categories).values(CATEGORIES).onConflictDoNothing();
+
+  // Cesta básica: uma variante única, para o estoque de cestas.
+  const basket = await db.query.categories.findFirst({
+    where: (c, { and, eq }) => and(eq(c.area, "CESTAS"), eq(c.name, "Cesta básica")),
+  });
+  if (basket) {
+    await db.insert(schema.items).values({ categoryId: basket.id }).onConflictDoNothing();
+  }
+
+  console.log(`Pronto. Entre com ${ADMIN_EMAIL}.`);
+  await pool.end();
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

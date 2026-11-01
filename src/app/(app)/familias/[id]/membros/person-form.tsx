@@ -1,0 +1,96 @@
+"use client";
+
+import { useActionState } from "react";
+import { ActionForm } from "@/components/action-form";
+import { Button, ButtonLink, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
+import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
+import { formatCpf } from "@/lib/text";
+import { savePerson } from "../../actions";
+
+type Person = {
+  id: string;
+  fullName: string;
+  cpf: string | null;
+  birthDate: string | null;
+  gender: keyof typeof GENDER_LABELS | null;
+  relationship: keyof typeof RELATIONSHIP_LABELS;
+  isResponsible: boolean;
+  shirtSize: string | null;
+  pantsSize: string | null;
+  shoeSize: string | null;
+  notes: string | null;
+};
+
+const memberRelationships = Object.fromEntries(
+  Object.entries(RELATIONSHIP_LABELS).filter(([k]) => k !== "RESPONSAVEL"),
+);
+
+export function PersonForm({ familyId, person }: { familyId: string; person?: Person }) {
+  const [state, action, pending] = useActionState(
+    savePerson.bind(null, familyId, person?.id ?? null),
+    undefined,
+  );
+  const e = state?.errors ?? {};
+
+  return (
+    <ActionForm action={action} className="space-y-4">
+      <Card className="space-y-4">
+        <Field label="Nome completo" htmlFor="fullName" errors={e.fullName}>
+          <Input id="fullName" name="fullName" required defaultValue={person?.fullName} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="CPF" htmlFor="cpf" errors={e.cpf}>
+            <Input id="cpf" name="cpf" inputMode="numeric" defaultValue={formatCpf(person?.cpf)} />
+          </Field>
+          <Field label="Data de nascimento" htmlFor="birthDate" errors={e.birthDate}>
+            <Input id="birthDate" name="birthDate" type="date" defaultValue={person?.birthDate ?? ""} />
+          </Field>
+          <Field label="Gênero" htmlFor="gender">
+            <Select id="gender" name="gender" options={GENDER_LABELS} placeholder="—" defaultValue={person?.gender ?? ""} />
+          </Field>
+          {person?.isResponsible ? (
+            <input type="hidden" name="relationship" value="RESPONSAVEL" />
+          ) : (
+            <Field label="Parentesco" htmlFor="relationship">
+              <Select
+                id="relationship"
+                name="relationship"
+                options={memberRelationships}
+                defaultValue={person?.relationship ?? "FILHO"}
+              />
+            </Field>
+          )}
+        </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <h2 className="text-lg font-medium">Tamanhos</h2>
+        <p className="text-sm text-stone-600">Ajuda a equipe de roupas a separar as peças.</p>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Camisa" htmlFor="shirtSize" errors={e.shirtSize}>
+            <Input id="shirtSize" name="shirtSize" placeholder="M, 8…" defaultValue={person?.shirtSize ?? ""} />
+          </Field>
+          <Field label="Calça" htmlFor="pantsSize" errors={e.pantsSize}>
+            <Input id="pantsSize" name="pantsSize" placeholder="42, 10…" defaultValue={person?.pantsSize ?? ""} />
+          </Field>
+          <Field label="Calçado" htmlFor="shoeSize" errors={e.shoeSize}>
+            <Input id="shoeSize" name="shoeSize" inputMode="numeric" placeholder="37" defaultValue={person?.shoeSize ?? ""} />
+          </Field>
+        </div>
+        <Field label="Observações" htmlFor="notes" errors={e.notes}>
+          <Textarea id="notes" name="notes" defaultValue={person?.notes ?? ""} />
+        </Field>
+      </Card>
+
+      <FormMessage state={state} />
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Salvando…" : "Salvar"}
+        </Button>
+        <ButtonLink href={`/familias/${familyId}`} variant="secondary">
+          Cancelar
+        </ButtonLink>
+      </div>
+    </ActionForm>
+  );
+}

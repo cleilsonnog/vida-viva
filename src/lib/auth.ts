@@ -1,0 +1,57 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import type { Area, AreaRole } from "./constants";
+import { readSession } from "./session";
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+  areas: { area: Area; role: AreaRole }[];
+};
+
+// Data Access Layer: toda tela e toda action passa por aqui.
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const session = await readSession();
+  if (!session) return null;
+
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, session.userId),
+    columns: { id: true, name: true, isAdmin: true, active: true },
+    with: { areas: { columns: { area: true, role: true } } },
+  });
+  if (!user || !user.active) return null;
+
+  return { id: user.id, name: user.name, isAdmin: user.isAdmin, areas: user.areas };
+});
+
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
+}
+
+export function hasArea(user: CurrentUser, area: Area): boolean {
+  return user.isAdmin || user.areas.some((a) => a.area === area);
+}
+
+export function isCoordinator(user: CurrentUser, area: Area): boolean {
+  return user.isAdmin || user.areas.some((a) => a.area === area && a.role === "COORDENADOR");
+}
+
+export async function requireArea(area: Area, opts: { coordinator?: boolean } = {}) {
+  const user = await requireUser();
+  const allowed = opts.coordinator ? isCoordinator(user, area) : hasArea(user, area);
+  if (!allowed) redirect("/sem-acesso");
+  return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (!user.isAdmin) redirect("/sem-acesso");
+  return user;
+}
