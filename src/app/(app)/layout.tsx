@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { logout } from "@/app/login/actions";
-import { requireUser } from "@/lib/auth";
+import { hasArea, requireUser } from "@/lib/auth";
+import { STOCK_AREAS, stockAreaSlug } from "@/lib/constants";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -23,8 +24,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function UserNav() {
   const user = await requireUser();
+  const stockArea = STOCK_AREAS.find((a) => hasArea(user, a));
   const links = [
     { href: "/familias", label: "Famílias" },
+    ...(stockArea ? [{ href: `/estoque/${stockAreaSlug(stockArea)}`, label: "Estoque" }] : []),
     ...(user.isAdmin
       ? [
           { href: "/voluntarios", label: "Voluntários" },

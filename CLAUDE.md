@@ -57,18 +57,40 @@ a `DATABASE_URL` pela URL "pooled", rodar `db:migrate` e `db:seed`.
 
 ## Estado atual (nov/2026)
 
-Pronto (ainda não commitado — só existe o commit inicial do Create Next App):
+Pronto (base commitada na branch `feat/base-cadastro`):
 - Login/logout, sessão de 12h, controle por área
 - Famílias: busca (nome/CPF/telefone/nº da ficha), cadastro rápido com aviso de duplicados, ficha completa,
   membros, acompanhamentos (visitas/ligações)
 - Voluntários (admin): cadastro, edição, áreas e papéis
 - Eventos (admin): cadastro e evento ativo (`getActiveEvent`)
 - Schema completo + migration `0000_inicial` + seed
+- Estoque (`/estoque/[area]`, área = roupas | kids | cestas; leitura em [src/lib/data/stock.ts](src/lib/data/stock.ts),
+  actions em `src/app/(app)/estoque/actions.ts`):
+  - saldo por categoria e variante + últimas doações
+  - `/doacao`: lote com várias linhas. A variante (`items`) é criada ou reativada por upsert na
+    primeira doação — não existe tela de cadastro de item. O tamanho é texto livre com sugestões
+    (`SIZE_SUGGESTIONS`), gravado em maiúsculas. Categoria `NENHUM` grava tamanho `""`
+  - `/categorias` (coordenador): criar e ativar/desativar
+  - `/itens/[itemId]`: histórico de movimentos e saída avulsa. Qualquer voluntário da área lança
+    `SAIDA_DOACAO` ("Doado"); coordenador também lança `DESCARTE` ou `AJUSTE_CONTAGEM` (informa a contagem
+    e o sistema lança a diferença)
+  - `/doados`: "Doado" sem destinatário fica pendente. Depois informa uma família (vira `distributions`,
+    entra no histórico dela; cesta conta como a do mês) ou um nome livre (`stock_movements.recipient`)
+  - `/importar` (coordenador): planilha .xlsx/.csv (até 2 MB, 2000 linhas) → prévia com erros por linha →
+    confirma → vira um lote de doação "Planilha: <arquivo>". Leitura em [src/lib/stock-import.ts](src/lib/stock-import.ts)
+    (`read-excel-file` fixado em 9.3.12; colunas reconhecidas por apelido, sem acento; linha com quantidade 0
+    é ignorada). Modelo CSV em `/importar/modelo`. Com qualquer erro, nada é importado.
+    `next.config.ts` sobe `serverActions.bodySizeLimit` para 3 MB por causa disso
+  - `saveDonation` (em actions.ts) grava lotes em poucas consultas (upsert em massa) — usado pela doação manual e pela importação
+  - `/entrega`: busca a família → ROUPAS/KIDS por pessoa, CESTAS por família (`referenceMonth`, uma por mês).
+    Usa `lockBalances` (advisory lock por item, e por pessoa) para não deixar o saldo negativo nem
+    estourar o limite em entregas simultâneas. Acima do limite, só coordenador libera, com motivo
+  - `/limites` (coordenador, não vale para CESTAS): `distribution_rules` do evento ativo. Categoria vazia = total da área.
+    Sem evento ativo, a entrega é registrada sem limite
 
-Próximo (schema já existe, falta tela):
-1. Catálogo: `categories` / `items` (variantes por gênero, faixa etária e tamanho)
-2. Entrada de doações (`donation_batches` → `stock_movements` `ENTRADA_DOACAO`) e consulta de saldo por área
-3. Entrega no dia (ROUPAS/KIDS por pessoa, respeitando `distribution_rules`)
-4. Programa de cestas: `basket_enrollments` (avaliação → ativa/pausada/encerrada) e entrega mensal
+Próximo:
+1. Programa de cestas: `basket_enrollments` (avaliação → ativa/pausada/encerrada). Hoje qualquer família
+   pode receber cesta; decidir se a entrega deve exigir inscrição `ATIVA`
+2. Mostrar as entregas na ficha da família; relatórios do evento (entregas por área, saldo final)
 
 Mantenha esta seção atualizada ao terminar cada etapa.

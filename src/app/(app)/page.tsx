@@ -8,6 +8,9 @@ import { formatDate } from "@/lib/text";
 
 const AREA_LINKS: Partial<Record<Area, string>> = {
   CADASTRO: "/familias",
+  ROUPAS: "/estoque/roupas",
+  KIDS: "/estoque/kids",
+  CESTAS: "/estoque/cestas",
 };
 
 export default function HomePage() {

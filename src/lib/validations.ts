@@ -1,12 +1,15 @@
 import * as z from "zod";
 import {
+  AGE_GROUPS,
   AREA_ROLES,
   AREAS,
   FOLLOW_UP_TYPES,
   GENDERS,
   HOUSING,
   INCOME_RANGES,
+  ITEM_GENDERS,
   RELATIONSHIPS,
+  SIZE_TYPES,
 } from "./constants";
 import { isValidCpf, onlyDigits } from "./text";
 
@@ -136,6 +139,101 @@ export const eventSchema = z.object({
   name: z.string().trim().min(3, "Nome muito curto").max(120),
   date: z.iso.date("Data inválida"),
   notes: optionalText(1000),
+});
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2, "Nome muito curto").max(60),
+  sizeType: z.enum(SIZE_TYPES),
+});
+
+export const donationLineSchema = z.object({
+  categoryId: z.uuid("Escolha a categoria"),
+  gender: z.enum(ITEM_GENDERS).default("UNISSEX"),
+  ageGroup: z.enum(AGE_GROUPS).default("TODAS"),
+  size: z.string().trim().toUpperCase().max(10, "Tamanho muito longo").default(""),
+  quantity: z.coerce
+    .number({ error: "Informe a quantidade" })
+    .int("Use número inteiro")
+    .min(1, "Mínimo 1")
+    .max(5000, "Quantidade muito alta"),
+});
+
+export const donationSchema = z.object({
+  receivedAt: z.iso
+    .date("Data inválida")
+    .refine((v) => v <= new Date().toISOString().slice(0, 10), "Data no futuro"),
+  donor: optionalText(120),
+  notes: optionalText(500),
+  lines: z.array(donationLineSchema).min(1, "Inclua pelo menos um item").max(100),
+});
+export type DonationInput = z.infer<typeof donationSchema>;
+
+// Planilha confirmada na prévia: mesmas regras da doação, com mais linhas.
+export const stockImportSchema = donationSchema.extend({
+  fileName: z.string().trim().min(1).max(200),
+  lines: z.array(donationLineSchema).min(1, "Nenhum item para importar").max(2000),
+});
+
+export const adjustmentSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("DESCARTE"),
+    quantity: z.coerce.number({ error: "Informe a quantidade" }).int("Use número inteiro").min(1, "Mínimo 1"),
+    notes: z.string().trim().min(3, "Explique o motivo").max(300),
+  }),
+  z.object({
+    type: z.literal("AJUSTE_CONTAGEM"),
+    // Quantidade contada na prateleira; o sistema lança a diferença.
+    counted: z.coerce.number({ error: "Informe a contagem" }).int("Use número inteiro").min(0, "Mínimo 0"),
+    notes: z.string().trim().min(3, "Explique o motivo").max(300),
+  }),
+  z.object({
+    type: z.literal("SAIDA_DOACAO"),
+    quantity: z.coerce.number({ error: "Informe a quantidade" }).int("Use número inteiro").min(1, "Mínimo 1"),
+    // Vazio = destinatário pendente, informado depois.
+    recipient: optionalText(120),
+    notes: optionalText(300),
+  }),
+]);
+
+// Destinatário de uma doação avulsa: família com ficha ou nome livre.
+export const recipientSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("FAMILIA"),
+    personId: z.union([z.uuid(), z.literal("")]).nullish().transform((v) => v || null),
+  }),
+  z.object({
+    mode: z.literal("NOME"),
+    recipient: z.string().trim().min(2, "Informe quem recebeu").max(120),
+  }),
+]);
+
+export const deliverySchema = z.object({
+  personId: z.union([z.uuid(), z.literal("")]).nullish().transform((v) => v || null),
+  notes: optionalText(300),
+  override: checkbox,
+  overrideReason: optionalText(300),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.uuid("Escolha o item"),
+        quantity: z.coerce
+          .number({ error: "Informe a quantidade" })
+          .int("Use número inteiro")
+          .min(1, "Mínimo 1")
+          .max(100, "Quantidade muito alta"),
+      }),
+    )
+    .min(1, "Inclua pelo menos um item")
+    .max(50),
+});
+
+export const ruleSchema = z.object({
+  categoryId: z.union([z.uuid(), z.literal("")]).transform((v) => v || null),
+  maxPerPerson: z.coerce
+    .number({ error: "Informe o limite" })
+    .int("Use número inteiro")
+    .min(1, "Mínimo 1")
+    .max(100),
 });
 
 export const searchSchema = z.object({

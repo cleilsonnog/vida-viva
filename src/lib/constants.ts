@@ -92,3 +92,75 @@ export const FOLLOW_UP_LABELS: Record<(typeof FOLLOW_UP_TYPES)[number], string> 
 
 // Versão do termo de consentimento (LGPD). Mude quando o texto mudar.
 export const CONSENT_VERSION = "2026-11-v1";
+
+// Estoque: as áreas que têm itens para entregar. A URL usa o nome em minúsculas.
+export const STOCK_AREAS = ["ROUPAS", "KIDS", "CESTAS"] as const;
+export type StockArea = (typeof STOCK_AREAS)[number];
+
+export function stockAreaSlug(area: StockArea): string {
+  return area.toLowerCase();
+}
+
+export function parseStockArea(slug: string): StockArea | null {
+  const area = slug.toUpperCase();
+  return (STOCK_AREAS as readonly string[]).includes(area) ? (area as StockArea) : null;
+}
+
+export const ITEM_GENDERS = ["UNISSEX", "FEMININO", "MASCULINO"] as const;
+export const ITEM_GENDER_LABELS: Record<(typeof ITEM_GENDERS)[number], string> = {
+  UNISSEX: "Unissex",
+  FEMININO: "Feminino",
+  MASCULINO: "Masculino",
+};
+
+export const AGE_GROUPS = ["TODAS", "BEBE", "INFANTIL", "JUVENIL", "ADULTO"] as const;
+export const AGE_GROUP_LABELS: Record<(typeof AGE_GROUPS)[number], string> = {
+  TODAS: "Todas as idades",
+  BEBE: "Bebê",
+  INFANTIL: "Infantil",
+  JUVENIL: "Juvenil",
+  ADULTO: "Adulto",
+};
+
+export const SIZE_TYPES = ["ROUPA", "ROUPA_INFANTIL", "CALCADO", "NENHUM"] as const;
+export type SizeType = (typeof SIZE_TYPES)[number];
+export const SIZE_TYPE_LABELS: Record<SizeType, string> = {
+  ROUPA: "Roupa (PP a GG, numeração)",
+  ROUPA_INFANTIL: "Roupa de bebê (RN, meses)",
+  CALCADO: "Calçado (numeração)",
+  NENHUM: "Sem tamanho",
+};
+
+// Sugestões de tamanho. O campo aceita outro valor, gravado em maiúsculas.
+export const SIZE_SUGGESTIONS: Record<SizeType, string[]> = {
+  ROUPA: ["PP", "P", "M", "G", "GG", "XG", "G1", "G2", "G3", "2", "4", "6", "8", "10", "12", "14", "16", "36", "38", "40", "42", "44", "46", "48"],
+  ROUPA_INFANTIL: ["RN", "0-3M", "3-6M", "6-9M", "9-12M", "1", "2", "3"],
+  CALCADO: Array.from({ length: 32 }, (_, i) => String(15 + i)),
+  NENHUM: [],
+};
+
+export const MOVEMENT_LABELS = {
+  ENTRADA_DOACAO: "Doação",
+  ENTRADA_COMPRA: "Compra",
+  SAIDA_ENTREGA: "Entrega",
+  AJUSTE_CONTAGEM: "Ajuste de contagem",
+  DESCARTE: "Descarte",
+  SAIDA_DOACAO: "Doado",
+} as const;
+
+// "Feminino · Adulto · Tam. M"; sem detalhes, "Único".
+export function describeVariant(v: {
+  gender: keyof typeof ITEM_GENDER_LABELS;
+  ageGroup: keyof typeof AGE_GROUP_LABELS;
+  size: string;
+}): string {
+  return (
+    [
+      v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
+      v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
+      v.size && `Tam. ${v.size}`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Único"
+  );
+}

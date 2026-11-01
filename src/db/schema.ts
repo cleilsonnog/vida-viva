@@ -72,6 +72,7 @@ export const movementTypeEnum = pgEnum("movement_type", [
   "SAIDA_ENTREGA",
   "AJUSTE_CONTAGEM",
   "DESCARTE",
+  "SAIDA_DOACAO", // saída avulsa; o destinatário pode ser informado depois
 ]);
 export const enrollmentStatusEnum = pgEnum("enrollment_status", [
   "EM_AVALIACAO",
@@ -315,6 +316,8 @@ export const stockMovements = pgTable(
     distributionId: uuid("distribution_id").references(() => distributions.id, {
       onDelete: "cascade",
     }),
+    // SAIDA_DOACAO para quem não tem ficha (outra instituição, pessoa de fora).
+    recipient: text("recipient"),
     notes: text("notes"),
     userId: uuid("user_id")
       .notNull()

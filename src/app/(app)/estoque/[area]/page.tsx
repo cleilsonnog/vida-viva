@@ -1,0 +1,164 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
+import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
+import {
+  AREA_LABELS,
+  describeVariant,
+  parseStockArea,
+  STOCK_AREAS,
+  stockAreaSlug,
+  type StockArea,
+} from "@/lib/constants";
+import { countPendingDonations, getStockBalance, listRecentDonations } from "@/lib/data/stock";
+import { formatDate } from "@/lib/text";
+
+export const metadata: Metadata = { title: "Estoque" };
+
+export default function StockPage(props: PageProps<"/estoque/[area]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Stock {...props} />
+    </Suspense>
+  );
+}
+
+async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
+  const [{ area: slug }, query] = await Promise.all([params, searchParams]);
+  const area = parseStockArea(slug);
+  if (!area) notFound();
+  const user = await requireArea(area);
+  const [balance, donations, pending] = await Promise.all([
+    getStockBalance(area),
+    listRecentDonations(area),
+    countPendingDonations(area),
+  ]);
+
+  const total = balance.reduce((s, l) => s + l.balance, 0);
+  const byCategory = Map.groupBy(balance, (l) => l.categoryName);
+
+  return (
+    <div className="space-y-6">
+      <StockTabs current={area} />
+      <PageHeader
+        title={`Estoque — ${AREA_LABELS[area]}`}
+        description={`${total} ${total === 1 ? "item" : "itens"} em estoque. Toque num item para ver o histórico${isCoordinator(user, area) ? " ou lançar descarte/ajuste" : ""}.`}
+        actions={
+          <>
+            <ButtonLink href={`/estoque/${slug}/entrega`}>
+              {area === "CESTAS" ? "Entregar cesta" : "Registrar entrega"}
+            </ButtonLink>
+            <ButtonLink href={`/estoque/${slug}/doacao`} variant="secondary">
+              Registrar doação
+            </ButtonLink>
+            {isCoordinator(user, area) && (
+              <>
+                {area !== "CESTAS" && (
+                  <ButtonLink href={`/estoque/${slug}/limites`} variant="secondary">
+                    Limites
+                  </ButtonLink>
+                )}
+                <ButtonLink href={`/estoque/${slug}/categorias`} variant="secondary">
+                  Categorias
+                </ButtonLink>
+                <ButtonLink href={`/estoque/${slug}/importar`} variant="secondary">
+                  Importar planilha
+                </ButtonLink>
+              </>
+            )}
+          </>
+        }
+      />
+
+      {query.doacao && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+          Doação registrada. O saldo já foi atualizado.
+        </p>
+      )}
+      {query.importado && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+          Planilha importada: {String(query.importado)} itens somados ao estoque.
+        </p>
+      )}
+
+      {pending > 0 && (
+        <Link
+          href={`/estoque/${slug}/doados`}
+          className="block rounded-lg bg-amber-50 px-4 py-3 text-amber-900 hover:bg-amber-100"
+        >
+          {pending === 1 ? "1 doação avulsa" : `${pending} doações avulsas`} sem destinatário. Informar para quem foi →
+        </Link>
+      )}
+
+      {byCategory.size === 0 && (
+        <Card>
+          <p className="text-stone-600">Nada em estoque ainda. Comece registrando uma doação.</p>
+        </Card>
+      )}
+      {[...byCategory].map(([name, lines]) => (
+        <Card key={name} className="p-0 sm:p-0">
+          <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
+            <h2 className="font-medium">{name}</h2>
+            <span className="text-sm text-stone-600">{lines.reduce((s, l) => s + l.balance, 0)}</span>
+          </div>
+          <ul className="divide-y divide-stone-100">
+            {lines.map((l) => (
+              <li key={l.itemId}>
+                <Link
+                  href={`/estoque/${slug}/itens/${l.itemId}`}
+                  className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-stone-50"
+                >
+                  <span className="text-stone-700">{describeVariant(l)}</span>
+                  <span className={`font-medium tabular-nums ${l.balance < 0 ? "text-red-700" : ""}`}>
+                    {l.balance}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+
+      <section>
+        <h2 className="mb-3 text-lg font-medium">Últimas doações</h2>
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {donations.length === 0 && <li className="px-4 py-3 text-stone-600">Nenhuma doação registrada.</li>}
+          {donations.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div>
+                <p className="font-medium">{d.donor ?? "Doador não informado"}</p>
+                <p className="text-sm text-stone-600">
+                  {formatDate(d.receivedAt)} · registrado por {d.userName}
+                </p>
+              </div>
+              <span className="text-sm text-stone-700">{d.total} itens</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+async function StockTabs({ current }: { current: StockArea }) {
+  const user = await requireUser();
+  const areas = STOCK_AREAS.filter((a) => hasArea(user, a));
+  if (areas.length < 2) return null;
+  return (
+    <nav className="flex gap-2 overflow-x-auto">
+      {areas.map((a) => (
+        <Link
+          key={a}
+          href={`/estoque/${stockAreaSlug(a)}`}
+          className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${
+            a === current ? "bg-emerald-700 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"
+          }`}
+        >
+          {AREA_LABELS[a]}
+        </Link>
+      ))}
+    </nav>
+  );
+}

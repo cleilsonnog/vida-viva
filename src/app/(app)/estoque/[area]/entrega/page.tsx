@@ -1,0 +1,200 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
+import { isCoordinator, requireArea, type CurrentUser } from "@/lib/auth";
+import {
+  AREA_LABELS,
+  describeVariant,
+  parseStockArea,
+  stockAreaSlug,
+  type StockArea,
+} from "@/lib/constants";
+import { getActiveEvent } from "@/lib/data/events";
+import { getFamily } from "@/lib/data/families";
+import {
+  getReceivedInEvent,
+  listAvailableItems,
+  listFamilyDeliveries,
+  listRules,
+} from "@/lib/data/stock";
+import { ageFrom, formatDate, todayIso } from "@/lib/text";
+import { searchSchema } from "@/lib/validations";
+import { deliver } from "../../actions";
+import { FamilySearch } from "../family-search";
+import { DeliveryForm } from "./delivery-form";
+
+export const metadata: Metadata = { title: "Entrega" };
+
+export default function DeliveryPage(props: PageProps<"/estoque/[area]/entrega">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Delivery {...props} />
+    </Suspense>
+  );
+}
+
+async function Delivery({ params, searchParams }: PageProps<"/estoque/[area]/entrega">) {
+  const [{ area: slug }, query] = await Promise.all([params, searchParams]);
+  const area = parseStockArea(slug);
+  if (!area) notFound();
+  const user = await requireArea(area);
+  const familyId = typeof query.familia === "string" ? query.familia : "";
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={area === "CESTAS" ? "Entregar cesta" : "Registrar entrega"}
+        description={`${AREA_LABELS[area]}: dá baixa no estoque e fica no histórico da família.`}
+        actions={
+          <ButtonLink href={`/estoque/${slug}`} variant="secondary">
+            Voltar ao estoque
+          </ButtonLink>
+        }
+      />
+      {/^[0-9a-f-]{36}$/i.test(familyId) ? (
+        <FamilyDelivery area={area} familyId={familyId} user={user} saved={Boolean(query.ok)} />
+      ) : (
+        <FamilySearch
+          q={searchSchema.parse(query).q}
+          href={(id) => `/estoque/${slug}/entrega?familia=${id}`}
+        />
+      )}
+    </div>
+  );
+}
+
+async function FamilyDelivery({
+  area,
+  familyId,
+  user,
+  saved,
+}: {
+  area: StockArea;
+  familyId: string;
+  user: CurrentUser;
+  saved: boolean;
+}) {
+  const perPerson = area !== "CESTAS";
+  const [family, event, available, deliveries] = await Promise.all([
+    getFamily(familyId, user),
+    getActiveEvent(),
+    listAvailableItems(area),
+    listFamilyDeliveries(familyId, area),
+  ]);
+  if (!family) notFound();
+  const [rules, received] =
+    perPerson && event
+      ? await Promise.all([listRules(event.id, area), getReceivedInEvent(familyId, event.id, area)])
+      : [[], []];
+
+  const slug = stockAreaSlug(area);
+  const responsible = family.people.find((p) => p.isResponsible);
+  const thisMonth = `${todayIso().slice(0, 7)}-01`;
+  const basketThisMonth = !perPerson && deliveries.some((d) => d.referenceMonth === thisMonth);
+
+  const people = family.people.map((p) => {
+    const age = ageFrom(p.birthDate);
+    const got = received.filter((r) => r.personId === p.id).reduce((s, r) => s + r.quantity, 0);
+    return {
+      id: p.id,
+      label: `${p.fullName}${age !== null ? ` (${age} anos)` : ""}${got ? ` — já levou ${got}` : ""}`,
+      sizes: [
+        p.shirtSize && `blusa ${p.shirtSize}`,
+        p.pantsSize && `calça ${p.pantsSize}`,
+        p.shoeSize && `calçado ${p.shoeSize}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
+
+  return (
+    <>
+      {saved && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+          Entrega registrada e baixada do estoque.
+          {perPerson && " Pode registrar a próxima pessoa da família."}
+        </p>
+      )}
+
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
+          <p className="text-lg font-medium">{responsible?.fullName ?? "Família sem responsável"}</p>
+        </div>
+        <Link href={`/estoque/${slug}/entrega`} className="text-sm text-emerald-800 underline">
+          Trocar família
+        </Link>
+      </Card>
+
+      {perPerson && !event && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Nenhum evento ativo: a entrega é registrada sem limite por pessoa.
+        </p>
+      )}
+      {rules.length > 0 && (
+        <p className="text-sm text-stone-700">
+          Limites por pessoa neste evento:{" "}
+          {rules.map((r) => `${r.categoryName ?? "total"} ${r.maxPerPerson}`).join(" · ")}
+        </p>
+      )}
+
+      {basketThisMonth ? (
+        <Card>
+          <p className="text-stone-700">
+            <Badge tone="emerald">Já recebeu</Badge> A cesta deste mês já foi entregue para esta família.
+          </p>
+        </Card>
+      ) : available.length === 0 ? (
+        <Card>
+          <p className="text-stone-600">Não há itens com saldo nesta área. Registre uma doação primeiro.</p>
+        </Card>
+      ) : perPerson && people.length === 0 ? (
+        <Card>
+          <p className="text-stone-600">A família não tem pessoas cadastradas.</p>
+        </Card>
+      ) : (
+        <DeliveryForm
+          key={deliveries[0]?.id ?? "novo"}
+          action={deliver.bind(null, area, familyId)}
+          perPerson={perPerson}
+          people={people}
+          items={available.map((i) => ({
+            id: i.itemId,
+            label: `${i.categoryName} — ${describeVariant(i)} (saldo ${i.balance})`,
+            balance: i.balance,
+          }))}
+          canOverride={isCoordinator(user, area)}
+        />
+      )}
+
+      <section>
+        <h2 className="mb-3 text-lg font-medium">Entregas anteriores desta família</h2>
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {deliveries.length === 0 && <li className="px-4 py-3 text-stone-600">Nenhuma entrega ainda.</li>}
+          {deliveries.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div>
+                <p className="font-medium">
+                  {d.personName ?? (d.referenceMonth ? `Cesta de ${formatDate(d.referenceMonth).slice(3)}` : "Família")}
+                  {d.overrideReason && (
+                    <>
+                      {" "}
+                      <Badge tone="amber">Liberado acima do limite</Badge>
+                    </>
+                  )}
+                </p>
+                <p className="text-sm text-stone-600">
+                  {d.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {d.userName}
+                </p>
+              </div>
+              <span className="text-sm text-stone-700">{d.total} itens</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
