@@ -220,9 +220,14 @@ export const categories = pgTable(
     area: areaEnum("area").notNull(),
     name: text("name").notNull(),
     sizeType: sizeTypeEnum("size_type").notNull().default("NENHUM"),
+    // Abaixo disso a categoria aparece como "acabando". Nulo = sem alerta.
+    minStock: integer("min_stock"),
     active: boolean("active").notNull().default(true),
   },
-  (t) => [uniqueIndex("categories_area_name_idx").on(t.area, t.name)],
+  (t) => [
+    uniqueIndex("categories_area_name_idx").on(t.area, t.name),
+    check("categories_min_stock_positive", sql`${t.minStock} is null or ${t.minStock} > 0`),
+  ],
 );
 
 // Variante controlada no estoque: "Camiseta / Feminino / Adulto / M".

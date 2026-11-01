@@ -1,15 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
+import { Button, Card, Field, FormMessage, Input } from "@/components/ui";
+import { normalizeName } from "@/lib/text";
 import type { DeliveryState } from "../../actions";
 
-type Person = { id: string; label: string; sizes: string };
-type Item = { id: string; label: string; balance: number };
+type Person = { id: string; name: string; detail: string; sizes: string };
+type Item = { id: string; categoryName: string; variant: string; balance: number };
 
-let nextKey = 1;
-
+// Caixa: toca no produto para pôr no carrinho, ajusta a quantidade e finaliza.
 export function DeliveryForm({
   action: deliveryAction,
   perPerson,
@@ -25,115 +25,209 @@ export function DeliveryForm({
 }) {
   const [state, action, pending] = useActionState(deliveryAction, undefined);
   const [personId, setPersonId] = useState("");
-  // A cesta costuma ter uma variante só: já vem escolhida.
-  const [lines, setLines] = useState([{ key: 0, itemId: items.length === 1 ? items[0].id : "" }]);
+  // A cesta costuma ter uma variante só: já entra no carrinho.
+  const [cart, setCart] = useState<Map<string, number>>(
+    () => new Map(!perPerson && items.length === 1 ? [[items[0].id, 1]] : []),
+  );
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
   const errors = state?.errors ?? {};
-  const itemOptions = Object.fromEntries(items.map((i) => [i.id, i.label]));
+
+  const categories = useMemo(() => [...new Set(items.map((i) => i.categoryName))], [items]);
+  const shown = items.filter(
+    (i) =>
+      (!category || i.categoryName === category) &&
+      (!search || normalizeName(`${i.categoryName} ${i.variant}`).includes(normalizeName(search))),
+  );
+  const lines = items.filter((i) => cart.has(i.id));
+  const total = lines.reduce((s, i) => s + cart.get(i.id)!, 0);
   const person = people.find((p) => p.id === personId);
 
-  return (
-    <ActionForm action={action} className="space-y-4">
-      {perPerson && (
-        <Card className="space-y-2">
-          <Field label="Quem está recebendo" htmlFor="personId" errors={errors.personId}>
-            <Select
-              id="personId"
-              name="personId"
-              options={Object.fromEntries(people.map((p) => [p.id, p.label]))}
-              placeholder="Escolha a pessoa…"
-              value={personId}
-              onChange={(e) => setPersonId(e.target.value)}
-              required
-            />
-          </Field>
-          {person?.sizes && <p className="text-sm text-stone-600">Tamanhos na ficha: {person.sizes}</p>}
-        </Card>
-      )}
+  function change(item: Item, delta: number) {
+    setCart((c) => {
+      const next = new Map(c);
+      const qty = Math.min(item.balance, (next.get(item.id) ?? 0) + delta);
+      if (qty <= 0) next.delete(item.id);
+      else next.set(item.id, qty);
+      return next;
+    });
+  }
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-medium">Itens entregues</h2>
-        {errors.lines && <p className="text-sm text-red-700">{errors.lines[0]}</p>}
-        {lines.map((line, i) => {
-          const max = items.find((it) => it.id === line.itemId)?.balance;
-          return (
-            <div key={line.key} className="grid items-end gap-3 sm:grid-cols-[3fr_1fr_auto]">
-              <Field label={`Item ${i + 1}`} htmlFor={`d${line.key}-item`} errors={errors[`lines.${i}.itemId`]}>
-                <Select
-                  id={`d${line.key}-item`}
-                  name={`lines.${i}.itemId`}
-                  options={itemOptions}
-                  placeholder="Escolha…"
-                  value={line.itemId}
-                  onChange={(e) =>
-                    setLines((ls) => ls.map((l) => (l.key === line.key ? { ...l, itemId: e.target.value } : l)))
-                  }
-                  required
-                />
-              </Field>
-              <Field label="Qtd." htmlFor={`d${line.key}-qty`} errors={errors[`lines.${i}.quantity`]}>
-                <Input
-                  id={`d${line.key}-qty`}
-                  name={`lines.${i}.quantity`}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={max}
-                  defaultValue={1}
-                  required
-                />
-              </Field>
-              {lines.length > 1 ? (
+  return (
+    <ActionForm action={action} className="grid gap-4 lg:grid-cols-[1fr_22rem] lg:items-start">
+      <div className="space-y-4">
+        {perPerson && people.length > 0 && (
+          <Card className="space-y-3">
+            <p className="text-sm font-medium text-stone-700">
+              Quem está recebendo <span className="font-normal text-stone-500">(opcional)</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[{ id: "", name: "Família toda", detail: "", sizes: "" }, ...people].map((p) => (
+                <button
+                  key={p.id || "familia"}
+                  type="button"
+                  onClick={() => setPersonId(p.id)}
+                  aria-pressed={personId === p.id}
+                  className={`min-h-11 rounded-full px-4 text-left text-sm ${
+                    personId === p.id
+                      ? "bg-brand-700 text-white"
+                      : "bg-white text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
+                  }`}
+                >
+                  <span className="font-medium">{p.name}</span>
+                  {p.detail && <span className="opacity-80"> · {p.detail}</span>}
+                </button>
+              ))}
+            </div>
+            {person?.sizes && <p className="text-sm text-stone-600">Tamanhos na ficha: {person.sizes}</p>}
+            {errors.personId && <p className="text-sm text-red-700">{errors.personId[0]}</p>}
+          </Card>
+        )}
+
+        {items.length > 6 && (
+          <div className="space-y-2">
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar produto: calça 40, feminino, tênis…"
+              aria-label="Buscar produto"
+            />
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {["", ...categories].map((c) => (
+                <button
+                  key={c || "todas"}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  aria-pressed={category === c}
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${
+                    category === c ? "bg-stone-800 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"
+                  }`}
+                >
+                  {c || "Todas"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {shown.length === 0 && <li className="col-span-full py-6 text-center text-stone-600">Nada encontrado.</li>}
+          {shown.map((item) => {
+            const inCart = cart.get(item.id) ?? 0;
+            const left = item.balance - inCart;
+            return (
+              <li key={item.id}>
                 <button
                   type="button"
-                  className="min-h-11 text-sm text-red-700 underline"
-                  onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
+                  onClick={() => change(item, 1)}
+                  disabled={left === 0}
+                  className={`relative flex h-full w-full flex-col items-start gap-1 rounded-xl border bg-white p-3 text-left shadow-sm transition-colors disabled:opacity-50 ${
+                    inCart ? "border-brand-600 ring-2 ring-brand-600/20" : "border-stone-200 hover:border-brand-600"
+                  }`}
                 >
-                  Remover
+                  <span className="font-medium leading-tight">{item.categoryName}</span>
+                  <span className="text-sm text-stone-600">{item.variant}</span>
+                  <span className={`mt-auto pt-1 text-xs ${left <= 2 ? "text-amber-700" : "text-stone-500"}`}>
+                    {left === 0 ? "Esgotado" : `${left} em estoque`}
+                  </span>
+                  {inCart > 0 && (
+                    <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-brand-700 text-sm font-semibold text-white">
+                      {inCart}
+                    </span>
+                  )}
                 </button>
-              ) : (
-                <span />
-              )}
-            </div>
-          );
-        })}
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setLines((ls) => [...ls, { key: nextKey++, itemId: "" }])}
-        >
-          + Adicionar item
-        </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <Card className="space-y-4 lg:sticky lg:top-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-lg font-medium">Carrinho</h2>
+          <span className="text-sm text-stone-600">
+            {total} {total === 1 ? "item" : "itens"}
+          </span>
+        </div>
+        <p className="text-sm text-stone-600">Para: {person ? person.name : perPerson ? "família toda" : "a família"}</p>
+
+        {lines.length === 0 ? (
+          <p className="text-sm text-stone-500">Toque nos produtos para adicionar.</p>
+        ) : (
+          <ul className="divide-y divide-stone-100">
+            {lines.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{item.categoryName}</p>
+                  <p className="truncate text-xs text-stone-600">{item.variant}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => change(item, -1)}
+                    aria-label={`Tirar um ${item.categoryName}`}
+                    className="size-9 rounded-lg ring-1 ring-stone-300 hover:bg-stone-50"
+                  >
+                    −
+                  </button>
+                  <span className="w-7 text-center tabular-nums">{cart.get(item.id)}</span>
+                  <button
+                    type="button"
+                    onClick={() => change(item, 1)}
+                    disabled={cart.get(item.id)! >= item.balance}
+                    aria-label={`Mais um ${item.categoryName}`}
+                    className="size-9 rounded-lg ring-1 ring-stone-300 hover:bg-stone-50 disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {errors.lines && <p className="text-sm text-red-700">{errors.lines[0]}</p>}
+
+        {/* O carrinho vai para o servidor no mesmo formato do formulário antigo. */}
+        <input type="hidden" name="personId" value={personId} />
+        {lines.map((item, i) => (
+          <span key={item.id} hidden>
+            <input type="hidden" name={`lines.${i}.itemId`} value={item.id} />
+            <input type="hidden" name={`lines.${i}.quantity`} value={cart.get(item.id)} />
+          </span>
+        ))}
+
         <Field label="Observações" htmlFor="notes" errors={errors.notes}>
           <Input id="notes" name="notes" />
         </Field>
+
+        {Boolean(state?.exceeded?.length || errors.overrideReason) && (
+          <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+            <p className="font-medium text-amber-900">Acima do limite do evento</p>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
+              {state?.exceeded?.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+            {canOverride && (
+              <>
+                <label className="flex items-center gap-3 text-sm">
+                  <input type="checkbox" name="override" className="size-5 accent-brand-700" />
+                  Sou coordenador e libero esta entrega.
+                </label>
+                <Field label="Motivo da liberação" htmlFor="overrideReason" errors={errors.overrideReason}>
+                  <Input id="overrideReason" name="overrideReason" placeholder="Ex.: família numerosa, frio" />
+                </Field>
+              </>
+            )}
+          </div>
+        )}
+
+        <FormMessage state={state} />
+        <Button type="submit" disabled={pending || total === 0} className="w-full">
+          {pending ? "Salvando…" : perPerson ? `Finalizar entrega (${total})` : "Entregar cesta"}
+        </Button>
       </Card>
-
-      {Boolean(state?.exceeded?.length || errors.overrideReason) && (
-        <Card className="space-y-3 border-amber-300 bg-amber-50">
-          <p className="font-medium text-amber-900">Acima do limite do evento</p>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
-            {state?.exceeded?.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-          {canOverride && (
-            <>
-              <label className="flex items-center gap-3 text-sm">
-                <input type="checkbox" name="override" className="size-5 accent-emerald-700" />
-                Sou coordenador e libero esta entrega.
-              </label>
-              <Field label="Motivo da liberação" htmlFor="overrideReason" errors={errors.overrideReason}>
-                <Input id="overrideReason" name="overrideReason" placeholder="Ex.: família numerosa, frio" />
-              </Field>
-            </>
-          )}
-        </Card>
-      )}
-
-      <FormMessage state={state} />
-      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Salvando…" : perPerson ? "Registrar entrega" : "Entregar cesta"}
-      </Button>
     </ActionForm>
   );
 }

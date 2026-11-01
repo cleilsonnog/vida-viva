@@ -46,7 +46,7 @@ async function Import({ params }: PageProps<"/estoque/[area]/importar">) {
           Até {IMPORT_MAX_ROWS} linhas, em .xlsx ou .csv.
         </p>
         <p>
-          <a href={`/estoque/${slug}/importar/modelo`} className="font-medium text-emerald-800 underline">
+          <a href={`/estoque/${slug}/importar/modelo`} className="font-medium text-brand-800 underline">
             Baixar modelo (.csv)
           </a>{" "}
           — abre no Excel ou no Google Planilhas.

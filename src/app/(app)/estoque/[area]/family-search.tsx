@@ -20,7 +20,7 @@ export async function FamilySearch({ q, href }: { q: string; href: (familyId: st
       {q && results.length === 0 && (
         <p className="py-6 text-center text-stone-600">
           Nenhuma família encontrada.{" "}
-          <Link href="/familias/nova" className="text-emerald-800 underline">
+          <Link href="/familias/nova" className="text-brand-800 underline">
             Fazer cadastro rápido
           </Link>
         </p>

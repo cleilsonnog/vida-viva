@@ -1,0 +1,2 @@
+ALTER TABLE "categories" ADD COLUMN "min_stock" integer;--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_min_stock_positive" CHECK ("categories"."min_stock" is null or "categories"."min_stock" > 0);

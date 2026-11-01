@@ -164,3 +164,11 @@ export function describeVariant(v: {
       .join(" · ") || "Único"
   );
 }
+
+// Cor de cada área (tokens em globals.css): a mesma nos cartões e nos gráficos.
+export const AREA_COLORS: Record<Area, string> = {
+  CADASTRO: "var(--color-area-cadastro)",
+  ROUPAS: "var(--color-area-roupas)",
+  KIDS: "var(--color-area-kids)",
+  CESTAS: "var(--color-area-cestas)",
+};

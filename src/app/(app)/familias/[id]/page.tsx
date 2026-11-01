@@ -46,7 +46,7 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
   return (
     <div className="space-y-6">
       {query.novo && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
           Cadastro salvo! Anote no cartão da família: <strong>ficha nº {family.code}</strong>.
         </p>
       )}
@@ -133,7 +133,7 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
                 <div className="flex items-center gap-4 text-sm">
                   <Link
                     href={`/familias/${family.id}/membros/${p.id}`}
-                    className="text-emerald-800 underline"
+                    className="text-brand-800 underline"
                   >
                     Editar
                   </Link>

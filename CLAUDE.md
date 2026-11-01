@@ -21,7 +21,14 @@ npm run lint
 npm run db:generate   # gera migration a partir de src/db/schema.ts (pasta drizzle/)
 npm run db:migrate    # aplica migrations
 npm run db:seed       # cria admin (ADMIN_* do .env) e catálogo de categorias; idempotente
+npm run db:demo       # dados de demonstração (NUNCA em produção); requer db:seed antes
+npm run db:demo:apagar  # remove só a demonstração
 ```
+
+Demonstração ([scripts/seed-demo.ts](scripts/seed-demo.ts)): tudo fica preso a voluntários `*@demo.vidaviva.local`
+(senha `demo1234`) e a eventos com "(demo)" no nome — é por isso que o apagar encontra o que remover.
+Sorteio com semente fixa. Os mínimos de estoque de Calçado, Agasalho, Brinquedo e Cesta básica são definidos
+pela demo e zerados pelo apagar.
 
 Variáveis em [.env.example](.env.example): `DATABASE_URL`, `SESSION_SECRET` (≥ 32 caracteres), `ADMIN_NAME/EMAIL/PASSWORD`.
 
@@ -82,11 +89,29 @@ Pronto (base commitada na branch `feat/base-cadastro`):
     é ignorada). Modelo CSV em `/importar/modelo`. Com qualquer erro, nada é importado.
     `next.config.ts` sobe `serverActions.bodySizeLimit` para 3 MB por causa disso
   - `saveDonation` (em actions.ts) grava lotes em poucas consultas (upsert em massa) — usado pela doação manual e pela importação
-  - `/entrega`: busca a família → ROUPAS/KIDS por pessoa, CESTAS por família (`referenceMonth`, uma por mês).
-    Usa `lockBalances` (advisory lock por item, e por pessoa) para não deixar o saldo negativo nem
+  - `/entrega`: busca a família → tela de caixa (cards de produto → carrinho → finalizar). Em ROUPAS/KIDS
+    a pessoa é opcional: sem pessoa, a entrega é da família e o limite vira `maxPerPerson × pessoas da casa`
+    contando tudo o que a família levou no evento. CESTAS sempre por família (`referenceMonth`, uma por mês).
+    Usa `lockBalances` (advisory lock por item, e pela pessoa ou família) para não deixar o saldo negativo nem
     estourar o limite em entregas simultâneas. Acima do limite, só coordenador libera, com motivo
+  - Estoque mínimo por categoria (`categories.min_stock`, editado em `/categorias`): abaixo dele, alerta
+    "Acabando" na tela do estoque e no relatório (`getLowStock`)
   - `/limites` (coordenador, não vale para CESTAS): `distribution_rules` do evento ativo. Categoria vazia = total da área.
     Sem evento ativo, a entrega é registrada sem limite
+
+- Relatórios (`/relatorios/[tipo]`, tipo = evento | periodo | estoque | familias; CSV em `/relatorios/[tipo]/csv`).
+  Montados em [src/lib/reports.ts](src/lib/reports.ts) como `{ tiles, tables }`, usados pela tela e pelo CSV.
+  Acesso: admin vê tudo; coordenador vê as áreas que coordena (`reportAreas`); "por família" só admin ou
+  coordenador de CADASTRO. Datas filtradas no fuso de São Paulo
+- Visual: shadcn/ui (componentes em `src/components/shadcn`, alias `ui` no [components.json](components.json) — NÃO
+  confundir com o nosso `src/components/ui.tsx`), Recharts (via `src/components/shadcn/chart.tsx`) e lucide-react.
+  Menu lateral em [src/components/app-sidebar.tsx](src/components/app-sidebar.tsx). Tema em `src/app/globals.css`:
+  tokens shadcn em `:root`, marca `brand-*`, destaque `sun-*`, cor por área `area-*` e séries `chart-*`
+  (paletas dos gráficos validadas para daltonismo — trocar só revalidando). Use `brand-*`, nunca `emerald-*` direto
+- Painel na página inicial (`src/app/(app)/page.tsx`, dados em [src/lib/data/dashboard.ts](src/lib/data/dashboard.ts)):
+  indicadores, gráficos (só coordenador/admin, nas áreas que coordena), "Precisa de atenção"; atualiza a cada 60s
+- Dev: se o `next dev` servir algo antigo (export "is not a function" numa rota, ou CSS sem as classes novas),
+  é cache do Turbopack — parar o servidor, `rm -rf .next` e subir de novo
 
 Próximo:
 1. Programa de cestas: `basket_enrollments` (avaliação → ativa/pausada/encerrada). Hoje qualquer família

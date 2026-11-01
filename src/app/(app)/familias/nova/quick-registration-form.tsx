@@ -103,7 +103,7 @@ export function QuickRegistrationForm() {
 
       <Card className="space-y-3">
         <label className="flex items-start gap-3">
-          <input type="checkbox" name="consent" className="mt-1 size-5 accent-emerald-700" required />
+          <input type="checkbox" name="consent" className="mt-1 size-5 accent-brand-700" required />
           <span className="text-sm text-stone-700">
             Li para a pessoa e ela <strong>autoriza</strong> a Igreja Semeando Família a guardar estes
             dados para organizar as doações e o acompanhamento social do projeto Vida Viva. Os dados
@@ -119,7 +119,7 @@ export function QuickRegistrationForm() {
           <ul className="space-y-1 text-sm">
             {state.duplicates.map((d) => (
               <li key={`${d.familyId}-${d.fullName}`}>
-                <Link href={`/familias/${d.familyId}`} className="text-emerald-800 underline">
+                <Link href={`/familias/${d.familyId}`} className="text-brand-800 underline">
                   {d.fullName}
                 </Link>{" "}
                 — ficha nº {d.familyCode}
@@ -128,7 +128,7 @@ export function QuickRegistrationForm() {
             ))}
           </ul>
           <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" name="confirmNew" className="size-5 accent-emerald-700" />
+            <input type="checkbox" name="confirmNew" className="size-5 accent-brand-700" />
             Conferi: é outra pessoa, pode cadastrar.
           </label>
         </Card>
@@ -136,7 +136,7 @@ export function QuickRegistrationForm() {
 
       {state?.existingFamilyId && (
         <p className="text-sm">
-          <Link href={`/familias/${state.existingFamilyId}`} className="text-emerald-800 underline">
+          <Link href={`/familias/${state.existingFamilyId}`} className="text-brand-800 underline">
             Abrir a ficha existente
           </Link>
         </p>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import {
   AREA_LABELS,
@@ -12,7 +12,7 @@ import {
   stockAreaSlug,
   type StockArea,
 } from "@/lib/constants";
-import { countPendingDonations, getStockBalance, listRecentDonations } from "@/lib/data/stock";
+import { countPendingDonations, getLowStock, getStockBalance, listRecentDonations } from "@/lib/data/stock";
 import { formatDate } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Estoque" };
@@ -30,11 +30,13 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
   const area = parseStockArea(slug);
   if (!area) notFound();
   const user = await requireArea(area);
-  const [balance, donations, pending] = await Promise.all([
+  const [balance, donations, pending, low] = await Promise.all([
     getStockBalance(area),
     listRecentDonations(area),
     countPendingDonations(area),
+    getLowStock(area),
   ]);
+  const lowByName = new Map(low.map((l) => [l.name, l]));
 
   const total = balance.reduce((s, l) => s + l.balance, 0);
   const byCategory = Map.groupBy(balance, (l) => l.categoryName);
@@ -73,12 +75,12 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
       />
 
       {query.doacao && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
           Doação registrada. O saldo já foi atualizado.
         </p>
       )}
       {query.importado && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
           Planilha importada: {String(query.importado)} itens somados ao estoque.
         </p>
       )}
@@ -92,6 +94,15 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
         </Link>
       )}
 
+      {low.length > 0 && (
+        <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
+          <p className="font-medium">Acabando — abaixo do estoque mínimo</p>
+          <p className="text-sm">
+            {low.map((l) => `${l.name}: ${l.balance} de ${l.minStock}`).join(" · ")}
+          </p>
+        </div>
+      )}
+
       {byCategory.size === 0 && (
         <Card>
           <p className="text-stone-600">Nada em estoque ainda. Comece registrando uma doação.</p>
@@ -100,7 +111,9 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
       {[...byCategory].map(([name, lines]) => (
         <Card key={name} className="p-0 sm:p-0">
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
-            <h2 className="font-medium">{name}</h2>
+            <h2 className="font-medium">
+              {name} {lowByName.has(name) && <Badge tone="amber">Acabando</Badge>}
+            </h2>
             <span className="text-sm text-stone-600">{lines.reduce((s, l) => s + l.balance, 0)}</span>
           </div>
           <ul className="divide-y divide-stone-100">
@@ -153,7 +166,7 @@ async function StockTabs({ current }: { current: StockArea }) {
           key={a}
           href={`/estoque/${stockAreaSlug(a)}`}
           className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium ${
-            a === current ? "bg-emerald-700 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"
+            a === current ? "bg-brand-700 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"
           }`}
         >
           {AREA_LABELS[a]}

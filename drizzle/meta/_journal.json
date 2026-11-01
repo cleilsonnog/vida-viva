@@ -15,6 +15,13 @@
       "when": 1793566060885,
       "tag": "0001_saida_doacao",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793567838471,
+      "tag": "0002_estoque_minimo",
+      "breakpoints": true
     }
   ]
 }

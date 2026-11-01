@@ -1,23 +1,53 @@
+import {
+  ArrowDownToLine,
+  HandHeart,
+  PackageCheck,
+  ShoppingBasket,
+  TriangleAlert,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
-import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
+import { Suspense, type ReactNode } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ColumnChart, StockBars } from "@/components/charts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shadcn/card";
+import { Skeleton } from "@/components/shadcn/skeleton";
+import { hasArea, isCoordinator, reportAreas, requireUser, type CurrentUser } from "@/lib/auth";
+import { AREA_COLORS, AREA_LABELS, STOCK_AREAS, stockAreaSlug, type StockArea } from "@/lib/constants";
+import {
+  countEnrollmentsInReview,
+  countFamiliesWithoutService,
+  countQuickRegistrations,
+  getNewByEvent,
+  getStockVsMin,
+  getTiles,
+  getWeeklyByArea,
+  getWeeklyFlow,
+} from "@/lib/data/dashboard";
 import { getActiveEvent } from "@/lib/data/events";
-import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
-import { AREA_LABELS, AREAS, type Area } from "@/lib/constants";
+import { countPendingDonations, getLowStock } from "@/lib/data/stock";
 import { formatDate } from "@/lib/text";
-
-const AREA_LINKS: Partial<Record<Area, string>> = {
-  CADASTRO: "/familias",
-  ROUPAS: "/estoque/roupas",
-  KIDS: "/estoque/kids",
-  CESTAS: "/estoque/cestas",
-};
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <Home />
     </Suspense>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-9 w-64" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-28 rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-80 rounded-xl" />
+    </div>
   );
 }
 
@@ -25,49 +55,247 @@ async function Home() {
   // Ler a sessão antes do banco: deixa a página dinâmica (por requisição).
   const user = await requireUser();
   const event = await getActiveEvent();
-  const myAreas = AREAS.filter((a) => hasArea(user, a));
+  const myStockAreas = STOCK_AREAS.filter((a) => hasArea(user, a));
+  // Gráficos só para quem coordena (ou admin), nas áreas que coordena.
+  const chartAreas = STOCK_AREAS.filter((a) => reportAreas(user).includes(a));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Olá, {user.name.split(" ")[0]} 👋</h1>
+          <p className="text-muted-foreground">
+            {event ? `Acompanhe a ${event.name.replace(/\s*\(demo\)$/, "")} em tempo real.` : "Resumo da ação social."}
+          </p>
+        </div>
+        <AutoRefresh />
+      </div>
+
+      <Tiles areas={myStockAreas} eventId={event?.id ?? null} />
+
+      {chartAreas.length > 0 ? (
+        <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+          <div className="min-w-0 space-y-4">
+            <Charts areas={chartAreas} />
+          </div>
+          <div className="space-y-4">
+            <Attention user={user} areas={myStockAreas} />
+          </div>
+        </div>
+      ) : (
+        <Attention user={user} areas={myStockAreas} />
+      )}
+    </div>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  color,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon: LucideIcon;
+  color: string;
+}) {
+  return (
+    <Card className="gap-2 py-4">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-4">
+        <CardDescription className="font-medium text-foreground/80">{label}</CardDescription>
+        <span
+          className="flex size-9 items-center justify-center rounded-lg"
+          style={{ background: `color-mix(in oklab, ${color} 14%, transparent)`, color }}
+        >
+          <Icon className="size-5" />
+        </span>
+      </CardHeader>
+      <CardContent className="px-4">
+        <p className="text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+async function Tiles({ areas, eventId }: { areas: StockArea[]; eventId: string | null }) {
+  if (!areas.length) return null;
+  const t = await getTiles(areas, eventId);
+  const fmt = (n: number) => n.toLocaleString("pt-BR");
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Tile
+        label="Famílias atendidas"
+        value={eventId ? fmt(t.served) : "—"}
+        hint={eventId ? "no evento ativo" : "sem evento ativo"}
+        icon={Users}
+        color="var(--color-area-cadastro)"
+      />
+      <Tile label="Entregues hoje" value={fmt(t.deliveredToday)} hint="itens" icon={PackageCheck} color="var(--color-area-roupas)" />
+      {t.baskets && (
+        <Tile
+          label="Cestas do mês"
+          value={
+            <>
+              {fmt(t.baskets.delivered)}
+              <span className="text-lg font-normal text-muted-foreground"> / {fmt(t.baskets.enrolled)}</span>
+            </>
+          }
+          hint="entregues / famílias inscritas"
+          icon={ShoppingBasket}
+          color="var(--color-area-cestas)"
+        />
+      )}
+      <Tile label="Doações no mês" value={fmt(t.donatedMonth)} hint="itens recebidos" icon={HandHeart} color="var(--color-area-kids)" />
+    </div>
+  );
+}
+
+const weekLabel = (iso: string) => formatDate(iso).slice(0, 5);
+
+function ChartCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+async function Charts({ areas }: { areas: StockArea[] }) {
+  const [flow, byArea, stock, newByEvent] = await Promise.all([
+    getWeeklyFlow(areas),
+    getWeeklyByArea(areas),
+    getStockVsMin(areas),
+    getNewByEvent(),
+  ]);
 
   return (
     <>
-      <PageHeader
-        title={`Olá, ${user.name.split(" ")[0]}`}
-        description={
-          event ? `Evento ativo: ${event.name} — ${formatDate(event.date)}` : "Nenhum evento ativo."
-        }
-        actions={<ButtonLink href="/familias/nova">Cadastro rápido</ButtonLink>}
-      />
+      <ChartCard title="Entrou × saiu" description="Itens por semana: doações recebidas e entregas (últimas 10 semanas)">
+        <ColumnChart
+          data={flow.map((f) => ({ ...f, semana: weekLabel(f.week) }))}
+          xKey="semana"
+          series={[
+            { key: "entradas", label: "Doações recebidas", color: "var(--color-chart-in)" },
+            { key: "entregas", label: "Entregues", color: "var(--color-chart-out)" },
+          ]}
+        />
+      </ChartCard>
 
-      <h2 className="mb-3 text-lg font-medium">Minhas áreas</h2>
-      {myAreas.length === 0 && (
-        <p className="text-stone-600">
-          Você ainda não foi colocado em nenhuma área. Fale com a coordenação.
-        </p>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {myAreas.map((area) => {
-          const href = AREA_LINKS[area];
-          const content = (
-            <Card className={href ? "h-full hover:border-emerald-600" : "h-full opacity-70"}>
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-medium">{AREA_LABELS[area]}</h3>
-                <Badge tone={isCoordinator(user, area) ? "emerald" : "stone"}>
-                  {isCoordinator(user, area) ? "Coordenador" : "Voluntário"}
-                </Badge>
-              </div>
-              <p className="mt-2 text-sm text-stone-600">
-                {href ? "Abrir" : "Em construção — próxima etapa"}
-              </p>
-            </Card>
-          );
-          return href ? (
-            <Link key={area} href={href}>
-              {content}
-            </Link>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Atendimentos por área" description="Entregas registradas por semana">
+          <ColumnChart
+            data={byArea.map((w) => ({ ...w, semana: weekLabel(w.week) }))}
+            xKey="semana"
+            series={areas.map((a) => ({ key: a, label: AREA_LABELS[a], color: AREA_COLORS[a] }))}
+            stacked
+          />
+        </ChartCard>
+
+        <ChartCard title="Novos cadastros por evento" description="Famílias que chegaram no evento e as que voltaram">
+          {newByEvent.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum evento ainda.</p>
           ) : (
-            <div key={area}>{content}</div>
-          );
-        })}
+            <ColumnChart
+              data={newByEvent.map((e) => ({ ...e, evento: e.event.replace(/^Ação Vida Viva — /, "") }))}
+              xKey="evento"
+              series={[
+                { key: "novos", label: "Novos cadastros", color: "var(--color-chart-new)" },
+                { key: "retornos", label: "Já cadastradas", color: "var(--color-chart-back)" },
+              ]}
+              stacked
+            />
+          )}
+        </ChartCard>
       </div>
+
+      <ChartCard title="Estoque × mínimo" description="As categorias abaixo do mínimo aparecem primeiro">
+        {stock.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Estoque vazio.</p>
+        ) : (
+          <StockBars rows={stock.map((s) => ({ ...s, area: AREA_LABELS[s.area], areaColor: AREA_COLORS[s.area] }))} />
+        )}
+      </ChartCard>
     </>
+  );
+}
+
+async function Attention({ user, areas }: { user: CurrentUser; areas: StockArea[] }) {
+  const items: { href?: string; text: string; warn?: boolean }[] = [];
+
+  const perArea = await Promise.all(
+    areas.map(async (a) => ({ area: a, low: await getLowStock(a), pending: await countPendingDonations(a) })),
+  );
+  for (const { area, low, pending } of perArea) {
+    const slug = stockAreaSlug(area);
+    for (const l of low) {
+      items.push({ href: `/estoque/${slug}`, text: `${l.name} acabando: ${l.balance} de ${l.minStock}`, warn: true });
+    }
+    if (pending) {
+      items.push({
+        href: `/estoque/${slug}/doados`,
+        text: `${pending} ${pending === 1 ? "doação avulsa" : "doações avulsas"} sem destinatário (${AREA_LABELS[area]})`,
+      });
+    }
+  }
+  if (isCoordinator(user, "CADASTRO")) {
+    const [quick, without] = await Promise.all([countQuickRegistrations(), countFamiliesWithoutService()]);
+    if (quick) items.push({ href: "/familias", text: `${quick} cadastros rápidos para completar` });
+    if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
+  }
+  if (isCoordinator(user, "CESTAS")) {
+    const review = await countEnrollmentsInReview();
+    // Ainda sem tela do programa de cestas: só o aviso.
+    if (review) items.push({ text: `${review} inscrições de cesta em avaliação` });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <TriangleAlert className="size-4 text-amber-600" /> Precisa de atenção
+        </CardTitle>
+        <CardDescription>{items.length ? `${items.length} pendências` : "Tudo em dia 🎉"}</CardDescription>
+      </CardHeader>
+      {items.length > 0 && (
+        <CardContent>
+          <ul className="space-y-2">
+            {items.map((i) => {
+              const className = `flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                i.warn ? "border-amber-200 bg-amber-50 text-amber-950" : "bg-muted/40"
+              }`;
+              const content = (
+                <>
+                  {i.warn ? (
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                  ) : (
+                    <ArrowDownToLine className="mt-0.5 size-4 shrink-0 rotate-[-90deg] text-muted-foreground" />
+                  )}
+                  <span>{i.text}</span>
+                </>
+              );
+              return (
+                <li key={i.text}>
+                  {i.href ? (
+                    <Link href={i.href} className={`${className} transition-colors hover:bg-accent`}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <p className={className}>{content}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </CardContent>
+      )}
+    </Card>
   );
 }

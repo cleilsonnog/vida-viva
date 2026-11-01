@@ -58,7 +58,7 @@ async function Assign({ params, searchParams }: PageProps<"/estoque/[area]/doado
                 Ficha nº {family.code} —{" "}
                 <strong>{family.people.find((p) => p.isResponsible)?.fullName ?? "sem responsável"}</strong>
               </p>
-              <Link href={here} className="text-sm text-emerald-800 underline">
+              <Link href={here} className="text-sm text-brand-800 underline">
                 Trocar família
               </Link>
             </div>

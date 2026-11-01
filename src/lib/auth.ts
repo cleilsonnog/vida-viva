@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import type { Area, AreaRole } from "./constants";
+import { AREAS as AREAS_ALL, type Area, type AreaRole } from "./constants";
 import { readSession } from "./session";
 
 export type CurrentUser = {
@@ -53,5 +53,16 @@ export async function requireArea(area: Area, opts: { coordinator?: boolean } = 
 export async function requireAdmin() {
   const user = await requireUser();
   if (!user.isAdmin) redirect("/sem-acesso");
+  return user;
+}
+
+// Relatórios: admin vê tudo; coordenador vê as áreas que coordena.
+export function reportAreas(user: CurrentUser): Area[] {
+  return user.isAdmin ? [...AREAS_ALL] : user.areas.filter((a) => a.role === "COORDENADOR").map((a) => a.area);
+}
+
+export async function requireReports() {
+  const user = await requireUser();
+  if (reportAreas(user).length === 0) redirect("/sem-acesso");
   return user;
 }

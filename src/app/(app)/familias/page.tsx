@@ -44,7 +44,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
       {results.length === 0 ? (
         <p className="py-6 text-center text-stone-600">
           Nenhuma família encontrada.{" "}
-          <Link href="/familias/nova" className="text-emerald-800 underline">
+          <Link href="/familias/nova" className="text-brand-800 underline">
             Fazer cadastro rápido
           </Link>
         </p>

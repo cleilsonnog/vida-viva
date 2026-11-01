@@ -21,6 +21,7 @@ export async function listCategories(area: StockArea, opts: { includeInactive?: 
       id: categories.id,
       name: categories.name,
       sizeType: categories.sizeType,
+      minStock: categories.minStock,
       active: categories.active,
     })
     .from(categories)
@@ -155,7 +156,7 @@ export async function listRules(eventId: string, area: StockArea) {
     .orderBy(asc(categories.name));
 }
 
-// Quanto cada pessoa da família já levou no evento, por categoria.
+// Quanto a família já levou no evento, por pessoa (nula = entrega para a família) e categoria.
 export async function getReceivedInEvent(
   familyId: string,
   eventId: string,
@@ -176,7 +177,6 @@ export async function getReceivedInEvent(
         eq(distributions.familyId, familyId),
         eq(distributions.eventId, eventId),
         eq(distributions.area, area),
-        isNotNull(distributions.personId),
       ),
     )
     .groupBy(distributions.personId, items.categoryId);
@@ -243,4 +243,18 @@ export async function listPendingDonations(area: StockArea, movementId?: string)
       ),
     )
     .orderBy(desc(stockMovements.createdAt));
+}
+
+// Categorias abaixo do mínimo, inclusive as que zeraram (não aparecem no saldo).
+export async function getLowStock(area: StockArea) {
+  const balance = sql<number>`coalesce(sum(${stockMovements.quantity}), 0)::int`;
+  return db
+    .select({ categoryId: categories.id, name: categories.name, minStock: categories.minStock, balance })
+    .from(categories)
+    .leftJoin(items, eq(items.categoryId, categories.id))
+    .leftJoin(stockMovements, eq(stockMovements.itemId, items.id))
+    .where(and(eq(categories.area, area), eq(categories.active, true), isNotNull(categories.minStock)))
+    .groupBy(categories.id)
+    .having(sql`${balance} < ${categories.minStock}`)
+    .orderBy(asc(categories.name));
 }

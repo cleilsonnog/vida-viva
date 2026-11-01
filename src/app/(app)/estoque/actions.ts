@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, type Tx } from "@/db";
@@ -33,6 +33,7 @@ import {
   adjustmentSchema,
   categorySchema,
   deliverySchema,
+  minStockSchema,
   donationSchema,
   fieldErrors,
   stockImportSchema,
@@ -186,6 +187,30 @@ export async function createCategory(
   return { ok: true, message: "Categoria criada." };
 }
 
+// Estoque mínimo da categoria: abaixo dele, o estoque avisa que está acabando.
+export async function setCategoryMinStock(
+  area: StockArea,
+  categoryId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireArea(area, { coordinator: true });
+  const parsed = minStockSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  await db.transaction(async (tx) => {
+    await tx
+      .update(categories)
+      .set({ minStock: parsed.data.minStock })
+      .where(and(eq(categories.id, categoryId), eq(categories.area, area)));
+    await audit(
+      { userId: user.id, action: "UPDATE", entity: "category", entityId: categoryId, details: parsed.data },
+      tx,
+    );
+  });
+  revalidatePath(`/estoque/${stockAreaSlug(area)}`, "layout");
+  return { ok: true, message: "Salvo" };
+}
+
 // Desativar só esconde a categoria das novas doações; o saldo continua aparecendo.
 export async function setCategoryActive(area: StockArea, categoryId: string, active: boolean) {
   const user = await requireArea(area, { coordinator: true });
@@ -302,8 +327,8 @@ export async function deliver(
   });
   if (!family) return { message: "Família não encontrada." };
 
-  if (perPerson) {
-    if (!input.personId) return { errors: { personId: ["Escolha quem está recebendo"] } };
+  // A pessoa é opcional: sem ela, a entrega fica para a família.
+  if (perPerson && input.personId) {
     const person = await db.query.people.findFirst({
       where: and(eq(people.id, input.personId), eq(people.familyId, familyId)),
       columns: { id: true },
@@ -346,8 +371,8 @@ export async function deliver(
 
   try {
     const result = await db.transaction(async (tx): Promise<DeliveryState> => {
-      // Trava a pessoa também: duas entregas simultâneas não passam do limite juntas.
-      if (input.personId) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.personId}))`);
+      // Trava quem recebe: duas entregas simultâneas não passam do limite juntas.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.personId ?? familyId}))`);
       const balances = await lockBalances(tx, itemIds);
 
       const short = itemIds.filter((id) => (balances.get(id) ?? 0) < wanted.get(id)!);
@@ -358,7 +383,7 @@ export async function deliver(
       }
 
       if (perPerson && event && !input.override) {
-        const exceeded = await checkLimits(tx, area, familyId, input.personId!, event.id, found, wanted);
+        const exceeded = await checkLimits(tx, area, familyId, input.personId, event.id, found, wanted);
         if (exceeded.length > 0) {
           return {
             exceeded,
@@ -426,14 +451,24 @@ async function checkLimits(
   tx: Tx,
   area: StockArea,
   familyId: string,
-  personId: string,
+  personId: string | null,
   eventId: string,
   found: { id: string; categoryId: string }[],
   wanted: Map<string, number>,
 ): Promise<string[]> {
   const rules = await listRules(eventId, area);
   if (rules.length === 0) return [];
-  const received = (await getReceivedInEvent(familyId, eventId, area, tx)).filter((r) => r.personId === personId);
+  const all = await getReceivedInEvent(familyId, eventId, area, tx);
+
+  // Com pessoa, o limite é dela. Sem pessoa, vale para a família toda:
+  // limite por pessoa × pessoas da casa, contando tudo o que a família já levou.
+  let received = all.filter((r) => r.personId === personId);
+  let factor = 1;
+  if (!personId) {
+    received = all;
+    const [row] = await tx.select({ n: count() }).from(people).where(eq(people.familyId, familyId));
+    factor = Math.max(1, row.n);
+  }
 
   const already = (categoryId: string | null) =>
     received.filter((r) => !categoryId || r.categoryId === categoryId).reduce((s, r) => s + r.quantity, 0);
@@ -443,10 +478,11 @@ async function checkLimits(
   return rules.flatMap((rule) => {
     const add = adding(rule.categoryId);
     if (add === 0) return [];
-    const total = already(rule.categoryId) + add;
-    if (total <= rule.maxPerPerson) return [];
+    const max = rule.maxPerPerson * factor;
+    if (already(rule.categoryId) + add <= max) return [];
     const name = rule.categoryName ?? "Total da área";
-    return [`${name}: limite ${rule.maxPerPerson}, já levou ${already(rule.categoryId)}, agora ${add}`];
+    const who = personId ? "" : ` (família, ${factor} pessoas)`;
+    return [`${name}${who}: limite ${max}, já levou ${already(rule.categoryId)}, agora ${add}`];
   });
 }
 

@@ -99,7 +99,8 @@ async function FamilyDelivery({
     const got = received.filter((r) => r.personId === p.id).reduce((s, r) => s + r.quantity, 0);
     return {
       id: p.id,
-      label: `${p.fullName}${age !== null ? ` (${age} anos)` : ""}${got ? ` — já levou ${got}` : ""}`,
+      name: p.fullName.split(" ")[0],
+      detail: [age !== null && `${age} anos`, got && `já levou ${got}`].filter(Boolean).join(" · "),
       sizes: [
         p.shirtSize && `blusa ${p.shirtSize}`,
         p.pantsSize && `calça ${p.pantsSize}`,
@@ -113,7 +114,7 @@ async function FamilyDelivery({
   return (
     <>
       {saved && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
           Entrega registrada e baixada do estoque.
           {perPerson && " Pode registrar a próxima pessoa da família."}
         </p>
@@ -124,7 +125,7 @@ async function FamilyDelivery({
           <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
           <p className="text-lg font-medium">{responsible?.fullName ?? "Família sem responsável"}</p>
         </div>
-        <Link href={`/estoque/${slug}/entrega`} className="text-sm text-emerald-800 underline">
+        <Link href={`/estoque/${slug}/entrega`} className="text-sm text-brand-800 underline">
           Trocar família
         </Link>
       </Card>
@@ -151,10 +152,6 @@ async function FamilyDelivery({
         <Card>
           <p className="text-stone-600">Não há itens com saldo nesta área. Registre uma doação primeiro.</p>
         </Card>
-      ) : perPerson && people.length === 0 ? (
-        <Card>
-          <p className="text-stone-600">A família não tem pessoas cadastradas.</p>
-        </Card>
       ) : (
         <DeliveryForm
           key={deliveries[0]?.id ?? "novo"}
@@ -163,7 +160,8 @@ async function FamilyDelivery({
           people={people}
           items={available.map((i) => ({
             id: i.itemId,
-            label: `${i.categoryName} — ${describeVariant(i)} (saldo ${i.balance})`,
+            categoryName: i.categoryName,
+            variant: describeVariant(i),
             balance: i.balance,
           }))}
           canOverride={isCoordinator(user, area)}

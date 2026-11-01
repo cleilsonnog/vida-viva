@@ -36,7 +36,7 @@ async function Pending({ params, searchParams }: PageProps<"/estoque/[area]/doad
         }
       />
       {query.ok && (
-        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-emerald-900">
+        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
           Destinatário registrado.
         </p>
       )}

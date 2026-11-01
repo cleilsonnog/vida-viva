@@ -1,0 +1,262 @@
+"use client";
+
+import {
+  CalendarDays,
+  ChartColumn,
+  ChevronsUpDown,
+  ClipboardList,
+  HeartHandshake,
+  LayoutDashboard,
+  LogOut,
+  Puzzle,
+  Shirt,
+  ShoppingBasket,
+  UserCog,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { logout } from "@/app/login/actions";
+import { Avatar, AvatarFallback } from "@/components/shadcn/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/shadcn/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+} from "@/components/shadcn/sidebar";
+import { AREA_COLORS, AREA_LABELS, type Area } from "@/lib/constants";
+
+type SidebarUser = {
+  name: string;
+  isAdmin: boolean;
+  canSeeReports: boolean;
+  areas: { area: Area; role: "COORDENADOR" | "VOLUNTARIO" }[];
+};
+
+const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: string; path: string }[] }> = {
+  CADASTRO: {
+    icon: ClipboardList,
+    href: "/familias",
+    links: [
+      { label: "Buscar família", path: "/familias" },
+      { label: "Cadastro rápido", path: "/familias/nova" },
+    ],
+  },
+  ROUPAS: {
+    icon: Shirt,
+    href: "/estoque/roupas",
+    links: [
+      { label: "Estoque", path: "/estoque/roupas" },
+      { label: "Entregar", path: "/estoque/roupas/entrega" },
+      { label: "Registrar doação", path: "/estoque/roupas/doacao" },
+    ],
+  },
+  KIDS: {
+    icon: Puzzle,
+    href: "/estoque/kids",
+    links: [
+      { label: "Estoque", path: "/estoque/kids" },
+      { label: "Entregar", path: "/estoque/kids/entrega" },
+      { label: "Registrar doação", path: "/estoque/kids/doacao" },
+    ],
+  },
+  CESTAS: {
+    icon: ShoppingBasket,
+    href: "/estoque/cestas",
+    links: [
+      { label: "Estoque", path: "/estoque/cestas" },
+      { label: "Entregar cesta", path: "/estoque/cestas/entrega" },
+      { label: "Registrar doação", path: "/estoque/cestas/doacao" },
+    ],
+  },
+};
+
+export function AppSidebar({ user }: { user: SidebarUser }) {
+  const pathname = usePathname();
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  const initials = user.name
+    .split(" ")
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+
+  const general = [
+    { label: "Painel", href: "/", icon: LayoutDashboard },
+    { label: "Famílias", href: "/familias", icon: Users },
+    ...(user.canSeeReports ? [{ label: "Relatórios", href: "/relatorios", icon: ChartColumn }] : []),
+  ];
+  const admin = [
+    { label: "Voluntários", href: "/voluntarios", icon: UserCog },
+    { label: "Eventos", href: "/eventos", icon: CalendarDays },
+  ];
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" asChild>
+              <Link href="/">
+                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                  <HeartHandshake className="size-4" />
+                </span>
+                <span className="grid flex-1 text-left leading-tight">
+                  <span className="truncate font-semibold">Vida Viva</span>
+                  <span className="truncate text-xs opacity-75">Ação social</span>
+                </span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              tooltip="Cadastro rápido"
+              className="bg-sun-600 font-medium text-white hover:bg-sun-700 hover:text-white active:bg-sun-700 active:text-white"
+            >
+              <Link href="/familias/nova">
+                <UserPlus />
+                <span>Cadastro rápido</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Geral</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {general.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={item.label}>
+                    <Link href={item.href}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {user.areas.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Minhas áreas</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {user.areas.map(({ area, role }) => {
+                  const nav = AREA_NAV[area];
+                  return (
+                    <SidebarMenuItem key={area}>
+                      <SidebarMenuButton asChild isActive={isActive(nav.href)} tooltip={AREA_LABELS[area]}>
+                        <Link href={nav.href}>
+                          <nav.icon style={{ color: AREA_COLORS[area] }} />
+                          <span className="flex-1 truncate">{AREA_LABELS[area]}</span>
+                          {role === "COORDENADOR" && (
+                            <span className="rounded bg-sidebar-accent px-1.5 text-[10px] uppercase tracking-wide opacity-80">
+                              coord.
+                            </span>
+                          )}
+                        </Link>
+                      </SidebarMenuButton>
+                      {isActive(nav.href) && (
+                        <SidebarMenuSub>
+                          {nav.links.map((l) => (
+                            <SidebarMenuSubItem key={l.path}>
+                              <SidebarMenuSubButton asChild isActive={pathname === l.path}>
+                                <Link href={l.path}>{l.label}</Link>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          ))}
+                        </SidebarMenuSub>
+                      )}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
+        {user.isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administração</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {admin.map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={item.label}>
+                      <Link href={item.href}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+                  <Avatar className="size-8 rounded-lg">
+                    <AvatarFallback className="rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-medium">{user.name}</span>
+                    <span className="truncate text-xs opacity-75">{user.isAdmin ? "Administrador" : "Voluntário"}</span>
+                  </span>
+                  <ChevronsUpDown className="ml-auto size-4" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-56">
+                <DropdownMenuLabel>{user.name}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <form action={logout}>
+                  <DropdownMenuItem asChild>
+                    <button type="submit" className="w-full">
+                      <LogOut />
+                      Sair
+                    </button>
+                  </DropdownMenuItem>
+                </form>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

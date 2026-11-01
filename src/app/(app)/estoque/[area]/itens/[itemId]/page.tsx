@@ -64,7 +64,7 @@ async function Item({ params }: PageProps<"/estoque/[area]/itens/[itemId]">) {
                   {m.familyId && (
                     <>
                       {" — "}
-                      <Link href={`/familias/${m.familyId}`} className="text-emerald-800 underline">
+                      <Link href={`/familias/${m.familyId}`} className="text-brand-800 underline">
                         ficha nº {m.familyCode}
                       </Link>
                     </>
@@ -87,7 +87,7 @@ async function Item({ params }: PageProps<"/estoque/[area]/itens/[itemId]">) {
                 {m.notes && <p className="text-sm text-stone-700">{m.notes}</p>}
               </div>
               <span
-                className={`font-medium tabular-nums ${m.quantity < 0 ? "text-red-700" : "text-emerald-800"}`}
+                className={`font-medium tabular-nums ${m.quantity < 0 ? "text-red-700" : "text-brand-800"}`}
               >
                 {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
               </span>

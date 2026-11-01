@@ -1,0 +1,417 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  categories,
+  distributionLines,
+  distributions,
+  events,
+  families,
+  items,
+  people,
+  stockMovements,
+} from "@/db/schema";
+import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
+import { AREA_LABELS, describeVariant, STOCK_AREAS, type StockArea } from "./constants";
+import { getStockBalance, listCategories } from "./data/stock";
+import { formatDate, todayIso } from "./text";
+
+// Cada relatório vira { números, tabelas }: a tela e o CSV usam a mesma montagem.
+
+export type Cell = string | number;
+export type ReportTable = {
+  title: string;
+  columns: { label: string; numeric?: boolean }[];
+  rows: Cell[][];
+  total?: Cell[];
+  empty?: string;
+};
+export type Report = { title: string; subtitle: string; tiles: { label: string; value: number }[]; tables: ReportTable[] };
+
+export const REPORT_TYPES = {
+  evento: "Resumo do evento",
+  periodo: "Movimentação por período",
+  estoque: "Estoque atual",
+  familias: "Por família",
+} as const;
+export type ReportType = keyof typeof REPORT_TYPES;
+
+export function stockAreasFor(user: CurrentUser): StockArea[] {
+  const allowed = reportAreas(user);
+  return STOCK_AREAS.filter((a) => allowed.includes(a));
+}
+
+// Lista de nomes de famílias: só quem cuida do cadastro.
+export function canSeeFamilyReport(user: CurrentUser) {
+  return isCoordinator(user, "CADASTRO");
+}
+
+const sum = (rows: Cell[][], col: number) => rows.reduce((s, r) => s + Number(r[col] || 0), 0);
+// Saídas são negativas no banco; no relatório aparecem positivas (e nunca "-0").
+const out = (n: number) => -n || 0;
+// Data de criação no fuso de São Paulo, para filtrar por dia.
+const localDate = (col: unknown) => sql`(${col} at time zone 'America/Sao_Paulo')::date`;
+
+// ---------------------------------------------------------------------------
+// Resumo do evento
+// ---------------------------------------------------------------------------
+
+export async function listReportEvents() {
+  return db.query.events.findMany({ orderBy: desc(events.date), columns: { id: true, name: true, date: true, active: true } });
+}
+
+export async function buildEventReport(user: CurrentUser, eventId: string): Promise<Report | null> {
+  const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
+  if (!event) return null;
+  const areas = stockAreasFor(user);
+  const inAreas = areas.length ? inArray(distributions.area, areas) : sql`false`;
+
+  const [totals] = await db
+    .select({
+      families: sql<number>`count(distinct ${distributions.familyId})::int`,
+      people: sql<number>`count(distinct ${distributions.personId})::int`,
+      deliveries: sql<number>`count(*)::int`,
+      overrides: sql<number>`count(${distributions.overrideBy})::int`,
+    })
+    .from(distributions)
+    .where(and(eq(distributions.eventId, eventId), inAreas));
+
+  const [{ items: delivered }] = await db
+    .select({ items: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int` })
+    .from(distributionLines)
+    .innerJoin(distributions, eq(distributions.id, distributionLines.distributionId))
+    .where(and(eq(distributions.eventId, eventId), inAreas));
+
+  const [{ n: newFamilies }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(families)
+    .where(eq(families.firstEventId, eventId));
+
+  const byArea = await db
+    .select({
+      area: distributions.area,
+      families: sql<number>`count(distinct ${distributions.familyId})::int`,
+      people: sql<number>`count(distinct ${distributions.personId})::int`,
+      deliveries: sql<number>`count(distinct ${distributions.id})::int`,
+      items: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int`,
+    })
+    .from(distributions)
+    .leftJoin(distributionLines, eq(distributionLines.distributionId, distributions.id))
+    .where(and(eq(distributions.eventId, eventId), inAreas))
+    .groupBy(distributions.area);
+
+  const byCategory = await db
+    .select({
+      area: categories.area,
+      category: categories.name,
+      items: sql<number>`sum(${distributionLines.quantity})::int`,
+    })
+    .from(distributionLines)
+    .innerJoin(distributions, eq(distributions.id, distributionLines.distributionId))
+    .innerJoin(items, eq(items.id, distributionLines.itemId))
+    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .where(and(eq(distributions.eventId, eventId), inAreas))
+    .groupBy(categories.area, categories.name)
+    .orderBy(asc(categories.area), desc(sql`sum(${distributionLines.quantity})`));
+
+  // Entradas e outras saídas lançadas durante o evento.
+  const movements = areas.length
+    ? await db
+        .select({
+          area: categories.area,
+          type: stockMovements.type,
+          quantity: sql<number>`sum(${stockMovements.quantity})::int`,
+        })
+        .from(stockMovements)
+        .innerJoin(items, eq(items.id, stockMovements.itemId))
+        .innerJoin(categories, eq(categories.id, items.categoryId))
+        .where(and(eq(stockMovements.eventId, eventId), inArray(categories.area, areas)))
+        .groupBy(categories.area, stockMovements.type)
+    : [];
+  const mov = (area: string, ...types: string[]) =>
+    movements.filter((m) => m.area === area && types.includes(m.type)).reduce((s, m) => s + m.quantity, 0);
+
+  const areaRows: Cell[][] = areas.map((a) => {
+    const r = byArea.find((x) => x.area === a);
+    return [
+      AREA_LABELS[a],
+      r?.families ?? 0,
+      a === "CESTAS" ? "—" : (r?.people ?? 0),
+      r?.items ?? 0,
+      mov(a, "ENTRADA_DOACAO", "ENTRADA_COMPRA"),
+      out(mov(a, "SAIDA_DOACAO")),
+      out(mov(a, "DESCARTE")),
+    ];
+  });
+
+  return {
+    title: event.name,
+    subtitle: `Evento de ${formatDate(event.date)}`,
+    tiles: [
+      { label: "Famílias atendidas", value: totals.families },
+      { label: "Pessoas atendidas", value: totals.people },
+      { label: "Itens entregues", value: delivered },
+      { label: "Cadastros novos", value: newFamilies },
+    ],
+    tables: [
+      {
+        title: "Por área",
+        columns: [
+          { label: "Área" },
+          { label: "Famílias", numeric: true },
+          { label: "Pessoas", numeric: true },
+          { label: "Itens entregues", numeric: true },
+          { label: "Doações recebidas", numeric: true },
+          { label: "Doado avulso", numeric: true },
+          { label: "Descarte", numeric: true },
+        ],
+        rows: areaRows,
+        total: ["Total", "", "", sum(areaRows, 3), sum(areaRows, 4), sum(areaRows, 5), sum(areaRows, 6)],
+      },
+      {
+        title: "Itens entregues por categoria",
+        columns: [{ label: "Área" }, { label: "Categoria" }, { label: "Itens", numeric: true }],
+        rows: byCategory.map((c) => [AREA_LABELS[c.area], c.category, c.items]),
+        empty: "Nenhuma entrega neste evento.",
+      },
+      {
+        title: "Exceções",
+        columns: [{ label: "Descrição" }, { label: "Quantidade", numeric: true }],
+        rows: [
+          ["Entregas registradas", totals.deliveries],
+          ["Entregas liberadas acima do limite", totals.overrides],
+        ],
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Movimentação por período
+// ---------------------------------------------------------------------------
+
+export async function buildPeriodReport(user: CurrentUser, from: string, to: string): Promise<Report> {
+  const areas = stockAreasFor(user);
+  const rows = areas.length
+    ? await db
+        .select({
+          area: categories.area,
+          category: categories.name,
+          type: stockMovements.type,
+          quantity: sql<number>`sum(${stockMovements.quantity})::int`,
+        })
+        .from(stockMovements)
+        .innerJoin(items, eq(items.id, stockMovements.itemId))
+        .innerJoin(categories, eq(categories.id, items.categoryId))
+        .where(
+          and(
+            inArray(categories.area, areas),
+            sql`${localDate(stockMovements.createdAt)} between ${from} and ${to}`,
+          ),
+        )
+        .groupBy(categories.area, categories.name, stockMovements.type)
+        .orderBy(asc(categories.area), asc(categories.name))
+    : [];
+
+  const keys = [...new Set(rows.map((r) => `${r.area}|${r.category}`))];
+  const get = (key: string, ...types: string[]) =>
+    rows.filter((r) => `${r.area}|${r.category}` === key && types.includes(r.type)).reduce((s, r) => s + r.quantity, 0);
+
+  const table: Cell[][] = keys.map((key) => {
+    const [area, category] = key.split("|");
+    const entradas = get(key, "ENTRADA_DOACAO", "ENTRADA_COMPRA");
+    const entregas = out(get(key, "SAIDA_ENTREGA"));
+    const doado = out(get(key, "SAIDA_DOACAO"));
+    const descarte = out(get(key, "DESCARTE"));
+    const ajuste = get(key, "AJUSTE_CONTAGEM");
+    return [AREA_LABELS[area as StockArea], category, entradas, entregas, doado, descarte, ajuste, entradas - entregas - doado - descarte + ajuste];
+  });
+
+  return {
+    title: REPORT_TYPES.periodo,
+    subtitle: `De ${formatDate(from)} a ${formatDate(to)}`,
+    tiles: [
+      { label: "Entradas", value: sum(table, 2) },
+      { label: "Entregues", value: sum(table, 3) },
+      { label: "Doado avulso", value: sum(table, 4) },
+      { label: "Descarte", value: sum(table, 5) },
+    ],
+    tables: [
+      {
+        title: "Por categoria",
+        columns: [
+          { label: "Área" },
+          { label: "Categoria" },
+          { label: "Entradas", numeric: true },
+          { label: "Entregues", numeric: true },
+          { label: "Doado avulso", numeric: true },
+          { label: "Descarte", numeric: true },
+          { label: "Ajuste", numeric: true },
+          { label: "Variação", numeric: true },
+        ],
+        rows: table,
+        total: ["Total", "", ...[2, 3, 4, 5, 6, 7].map((c) => sum(table, c))],
+        empty: "Nenhuma movimentação no período.",
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Estoque atual
+// ---------------------------------------------------------------------------
+
+export async function buildStockReport(user: CurrentUser): Promise<Report> {
+  const areas = stockAreasFor(user);
+  const perArea = await Promise.all(
+    areas.map(async (area) => ({ area, balance: await getStockBalance(area), categories: await listCategories(area) })),
+  );
+
+  const summary: Cell[][] = [];
+  const detail: Cell[][] = [];
+  let low = 0;
+  for (const { area, balance, categories: cats } of perArea) {
+    for (const c of cats) {
+      const lines = balance.filter((l) => l.categoryId === c.id);
+      const total = lines.reduce((s, l) => s + l.balance, 0);
+      const isLow = c.minStock !== null && total < c.minStock;
+      if (isLow) low++;
+      if (total === 0 && c.minStock === null) continue;
+      summary.push([AREA_LABELS[area], c.name, total, c.minStock ?? "—", isLow ? "Acabando" : "OK"]);
+      for (const l of lines) detail.push([AREA_LABELS[area], c.name, describeVariant(l), l.balance]);
+    }
+  }
+
+  return {
+    title: REPORT_TYPES.estoque,
+    subtitle: `Posição de ${formatDate(new Date())}`,
+    tiles: [
+      { label: "Itens em estoque", value: sum(detail, 3) },
+      { label: "Variantes com saldo", value: detail.length },
+      { label: "Categorias acabando", value: low },
+    ],
+    tables: [
+      {
+        title: "Por categoria",
+        columns: [
+          { label: "Área" },
+          { label: "Categoria" },
+          { label: "Saldo", numeric: true },
+          { label: "Mínimo", numeric: true },
+          { label: "Situação" },
+        ],
+        rows: summary,
+        total: ["Total", "", sum(summary, 2), "", ""],
+        empty: "Estoque vazio.",
+      },
+      {
+        title: "Por variante",
+        columns: [{ label: "Área" }, { label: "Categoria" }, { label: "Variante" }, { label: "Saldo", numeric: true }],
+        rows: detail,
+        empty: "Estoque vazio.",
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Por família
+// ---------------------------------------------------------------------------
+
+export async function buildFamiliesReport(
+  user: CurrentUser,
+  from: string,
+  to: string,
+  onlyWithout: boolean,
+): Promise<Report> {
+  const inPeriod = sql`${localDate(distributions.createdAt)} between ${from} and ${to}`;
+  const qty = (area: StockArea) =>
+    sql<number>`coalesce(sum(${distributionLines.quantity}) filter (where ${distributions.area} = ${area} and ${inPeriod}), 0)::int`;
+
+  const rows = await db
+    .select({
+      code: families.code,
+      responsible: sql<string | null>`(select ${people.fullName} from ${people} where ${people.familyId} = ${families.id} and ${people.isResponsible} limit 1)`,
+      neighborhood: families.neighborhood,
+      roupas: qty("ROUPAS"),
+      kids: qty("KIDS"),
+      cestas: sql<number>`count(distinct ${distributions.id}) filter (where ${distributions.area} = 'CESTAS' and ${inPeriod})::int`,
+      deliveries: sql<number>`count(distinct ${distributions.id}) filter (where ${inPeriod})::int`,
+      last: sql<string | null>`max(${localDate(distributions.createdAt)})::text`,
+    })
+    .from(families)
+    .leftJoin(distributions, eq(distributions.familyId, families.id))
+    .leftJoin(distributionLines, eq(distributionLines.distributionId, distributions.id))
+    .groupBy(families.id)
+    .orderBy(asc(families.code));
+
+  const served = rows.filter((r) => r.deliveries > 0).length;
+  const list = onlyWithout ? rows.filter((r) => r.deliveries === 0) : rows;
+  const table: Cell[][] = list.map((r) => [
+    r.code,
+    r.responsible ?? "—",
+    r.neighborhood ?? "",
+    r.roupas,
+    r.kids,
+    r.cestas,
+    r.last ? formatDate(r.last) : "Nunca",
+  ]);
+
+  return {
+    title: REPORT_TYPES.familias,
+    subtitle: `De ${formatDate(from)} a ${formatDate(to)}${onlyWithout ? " · só sem atendimento" : ""}`,
+    tiles: [
+      { label: "Famílias cadastradas", value: rows.length },
+      { label: "Atendidas no período", value: served },
+      { label: "Sem atendimento no período", value: rows.length - served },
+    ],
+    tables: [
+      {
+        title: onlyWithout ? "Famílias sem atendimento no período" : "Famílias",
+        columns: [
+          { label: "Ficha", numeric: true },
+          { label: "Responsável" },
+          { label: "Bairro" },
+          { label: "Roupas (itens)", numeric: true },
+          { label: "Kids (itens)", numeric: true },
+          { label: "Cestas", numeric: true },
+          { label: "Última entrega" },
+        ],
+        rows: table,
+        total: ["", "Total", "", sum(table, 3), sum(table, 4), sum(table, 5), ""],
+        empty: "Nenhuma família.",
+      },
+    ],
+  };
+}
+
+// Tabelas de um relatório em linhas de CSV, uma seção depois da outra.
+export function reportToRows(report: Report): Cell[][] {
+  const out: Cell[][] = [[report.title], [report.subtitle], []];
+  for (const t of report.tiles) out.push([t.label, t.value]);
+  for (const t of report.tables) {
+    out.push([], [t.title], t.columns.map((c) => c.label), ...t.rows);
+    if (t.total && t.rows.length) out.push(t.total);
+  }
+  return out;
+}
+
+export type ReportParams = { evento?: string; de?: string; ate?: string; sem?: string };
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+// Lê os filtros da URL (com padrões) e monta o relatório. Usado pela tela e pelo CSV.
+export async function resolveReport(user: CurrentUser, type: ReportType, params: ReportParams) {
+  const today = todayIso();
+  const from = params.de && ISO.test(params.de) ? params.de : `${today.slice(0, 7)}-01`;
+  const to = params.ate && ISO.test(params.ate) ? params.ate : today;
+
+  if (type === "evento") {
+    const list = await listReportEvents();
+    const eventId = list.find((e) => e.id === params.evento)?.id ?? list.find((e) => e.active)?.id ?? list[0]?.id;
+    return { events: list, eventId, from, to, report: eventId ? await buildEventReport(user, eventId) : null };
+  }
+  if (type === "periodo") return { from, to, report: await buildPeriodReport(user, from, to) };
+  if (type === "estoque") return { from, to, report: await buildStockReport(user) };
+  if (!canSeeFamilyReport(user)) return { from, to, report: null };
+  return { from, to, report: await buildFamiliesReport(user, from, to, params.sem === "1") };
+}

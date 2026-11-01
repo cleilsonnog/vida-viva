@@ -89,7 +89,7 @@ export function FamilyForm({ family }: { family: Family }) {
 
       {family.status === "RAPIDO" && (
         <label className="flex items-center gap-3 rounded-lg bg-white p-3 text-sm">
-          <input type="checkbox" name="markComplete" className="size-5 accent-emerald-700" />
+          <input type="checkbox" name="markComplete" className="size-5 accent-brand-700" />
           Marcar o cadastro como completo
         </label>
       )}

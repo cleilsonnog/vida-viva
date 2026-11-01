@@ -141,6 +141,12 @@ export const eventSchema = z.object({
   notes: optionalText(1000),
 });
 
+export const minStockSchema = z.object({
+  minStock: z
+    .union([z.literal(""), z.coerce.number().int("Use número inteiro").min(1, "Mínimo 1").max(100000)])
+    .transform((v) => (v === "" ? null : v)),
+});
+
 export const categorySchema = z.object({
   name: z.string().trim().min(2, "Nome muito curto").max(60),
   sizeType: z.enum(SIZE_TYPES),

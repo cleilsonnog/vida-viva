@@ -5,8 +5,9 @@ import { Badge, Button, ButtonLink, Card, Loading, PageHeader } from "@/componen
 import { requireArea } from "@/lib/auth";
 import { AREA_LABELS, parseStockArea, SIZE_TYPE_LABELS, stockAreaSlug } from "@/lib/constants";
 import { listCategories } from "@/lib/data/stock";
-import { createCategory, setCategoryActive } from "../../actions";
+import { createCategory, setCategoryActive, setCategoryMinStock } from "../../actions";
 import { CategoryForm } from "./category-form";
+import { MinStockForm } from "./min-stock-form";
 
 export const metadata: Metadata = { title: "Categorias" };
 
@@ -28,7 +29,7 @@ async function Categories({ params }: PageProps<"/estoque/[area]/categorias">) {
     <div className="space-y-6">
       <PageHeader
         title={`Categorias — ${AREA_LABELS[area]}`}
-        description="Os tipos de item que a área recebe. Desativar só esconde das novas doações."
+        description="Os tipos de item que a área recebe. Com estoque mínimo, o estoque avisa quando está acabando. Desativar só esconde das novas doações."
         actions={
           <ButtonLink href={`/estoque/${stockAreaSlug(area)}`} variant="secondary">
             Voltar ao estoque
@@ -48,11 +49,14 @@ async function Categories({ params }: PageProps<"/estoque/[area]/categorias">) {
               </p>
               <p className="text-sm text-stone-600">{SIZE_TYPE_LABELS[c.sizeType]}</p>
             </div>
-            <form action={setCategoryActive.bind(null, area, c.id, !c.active)}>
-              <Button type="submit" variant="secondary">
-                {c.active ? "Desativar" : "Reativar"}
-              </Button>
-            </form>
+            <div className="flex flex-wrap items-center gap-2">
+              <MinStockForm action={setCategoryMinStock.bind(null, area, c.id)} value={c.minStock} />
+              <form action={setCategoryActive.bind(null, area, c.id, !c.active)}>
+                <Button type="submit" variant="secondary">
+                  {c.active ? "Desativar" : "Reativar"}
+                </Button>
+              </form>
+            </div>
           </li>
         ))}
       </ul>

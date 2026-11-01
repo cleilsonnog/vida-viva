@@ -64,12 +64,12 @@ export function UserForm({
           ))}
         </div>
         <label className="flex items-center gap-3 text-sm">
-          <input type="checkbox" name="isAdmin" defaultChecked={user?.isAdmin} className="size-5 accent-emerald-700" />
+          <input type="checkbox" name="isAdmin" defaultChecked={user?.isAdmin} className="size-5 accent-brand-700" />
           Administrador (acesso total, gerencia voluntários e eventos)
         </label>
         {user && (
           <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" name="active" defaultChecked={user.active} className="size-5 accent-emerald-700" />
+            <input type="checkbox" name="active" defaultChecked={user.active} className="size-5 accent-brand-700" />
             Ativo (desmarque para bloquear o acesso)
           </label>
         )}

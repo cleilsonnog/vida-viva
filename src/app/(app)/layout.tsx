@@ -1,56 +1,63 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { logout } from "@/app/login/actions";
-import { hasArea, requireUser } from "@/lib/auth";
-import { STOCK_AREAS, stockAreaSlug } from "@/lib/constants";
+import { AppSidebar } from "@/components/app-sidebar";
+import { Separator } from "@/components/shadcn/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/shadcn/sidebar";
+import { hasArea, reportAreas, requireUser } from "@/lib/auth";
+import { AREAS } from "@/lib/constants";
+import { getActiveEvent } from "@/lib/data/events";
+import { formatDate } from "@/lib/text";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/" className="text-lg font-semibold text-emerald-800">
-            Vida Viva
-          </Link>
-          <Suspense fallback={<div className="h-6 flex-1" />}>
-            <UserNav />
+    <SidebarProvider>
+      <Suspense>
+        <SidebarLoader />
+      </Suspense>
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
+          <Suspense>
+            <EventBadge />
           </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
-    </>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 
-async function UserNav() {
+async function SidebarLoader() {
   const user = await requireUser();
-  const stockArea = STOCK_AREAS.find((a) => hasArea(user, a));
-  const links = [
-    { href: "/familias", label: "Famílias" },
-    ...(stockArea ? [{ href: `/estoque/${stockAreaSlug(stockArea)}`, label: "Estoque" }] : []),
-    ...(user.isAdmin
-      ? [
-          { href: "/voluntarios", label: "Voluntários" },
-          { href: "/eventos", label: "Eventos" },
-        ]
-      : []),
-  ];
-
   return (
-    <>
-      <nav className="flex flex-1 flex-wrap gap-4 text-stone-700">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href} className="py-1 hover:text-emerald-800">
-            {l.label}
-          </Link>
-        ))}
-      </nav>
-      <form action={logout} className="flex items-center gap-3 text-sm text-stone-600">
-        <span>{user.name}</span>
-        <button type="submit" className="underline hover:text-stone-900">
-          Sair
-        </button>
-      </form>
-    </>
+    <AppSidebar
+      user={{
+        name: user.name,
+        isAdmin: user.isAdmin,
+        canSeeReports: reportAreas(user).length > 0,
+        areas: AREAS.filter((a) => hasArea(user, a)).map((area) => ({
+          area,
+          role: user.isAdmin || user.areas.some((x) => x.area === area && x.role === "COORDENADOR") ? "COORDENADOR" : "VOLUNTARIO",
+        })),
+      }}
+    />
+  );
+}
+
+async function EventBadge() {
+  await requireUser();
+  const event = await getActiveEvent();
+  if (!event) return <span className="text-sm text-muted-foreground">Nenhum evento ativo</span>;
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-sm">
+      <span className="relative flex size-2.5 shrink-0">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-500 opacity-60" />
+        <span className="relative inline-flex size-2.5 rounded-full bg-brand-600" />
+      </span>
+      <span className="truncate">
+        <span className="font-medium">{event.name}</span>
+        <span className="text-muted-foreground"> · {formatDate(event.date)}</span>
+      </span>
+    </span>
   );
 }

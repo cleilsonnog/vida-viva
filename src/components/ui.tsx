@@ -4,8 +4,9 @@ import type { ComponentProps, ReactNode } from "react";
 // Componentes básicos. Botões e campos grandes: uso no celular, no pátio.
 
 const buttonStyles = {
-  primary: "bg-emerald-700 text-white hover:bg-emerald-800 disabled:bg-emerald-700/50",
+  primary: "bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-700/50",
   secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50",
+  accent: "bg-sun-600 text-white hover:bg-sun-700 shadow-sm",
   danger: "bg-red-700 text-white hover:bg-red-800",
 };
 
@@ -38,7 +39,7 @@ export function ButtonLink({
 }
 
 const inputStyles =
-  "block w-full min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20";
+  "block w-full min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20";
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`${inputStyles} ${className}`} {...props} />;
@@ -135,7 +136,7 @@ export function Badge({
 }) {
   const tones = {
     stone: "bg-stone-100 text-stone-700",
-    emerald: "bg-emerald-100 text-emerald-800",
+    emerald: "bg-brand-100 text-brand-800",
     amber: "bg-amber-100 text-amber-800",
     red: "bg-red-100 text-red-800",
   };
@@ -151,7 +152,7 @@ export function FormMessage({ state }: { state?: { message?: string; ok?: boolea
   return (
     <p
       role="status"
-      className={`rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}
+      className={`rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-brand-50 text-brand-800" : "bg-red-50 text-red-800"}`}
     >
       {state.message}
     </p>
