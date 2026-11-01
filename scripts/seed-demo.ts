@@ -82,6 +82,7 @@ async function clear() {
       await tx.delete(schema.distributions).where(inArray(schema.distributions.userId, demoUsers));
       await tx.delete(schema.donationBatches).where(inArray(schema.donationBatches.userId, demoUsers));
       await tx.delete(schema.followUps).where(inArray(schema.followUps.userId, demoUsers));
+      await tx.delete(schema.services).where(inArray(schema.services.userId, demoUsers));
       if (families.length) await tx.delete(schema.families).where(inArray(schema.families.id, families));
       await tx.delete(schema.auditLogs).where(inArray(schema.auditLogs.userId, demoUsers));
       await tx.delete(schema.users).where(inArray(schema.users.id, demoUsers));
@@ -90,6 +91,7 @@ async function clear() {
       // O que outra pessoa lançou durante o evento de demonstração fica, só perde o vínculo.
       await tx.update(schema.stockMovements).set({ eventId: null }).where(inArray(schema.stockMovements.eventId, demoEvents));
       await tx.update(schema.distributions).set({ eventId: null }).where(inArray(schema.distributions.eventId, demoEvents));
+      await tx.update(schema.services).set({ eventId: null }).where(inArray(schema.services.eventId, demoEvents));
       await tx.update(schema.families).set({ firstEventId: null }).where(inArray(schema.families.firstEventId, demoEvents));
       await tx.delete(schema.events).where(inArray(schema.events.id, demoEvents));
     }
@@ -124,6 +126,9 @@ async function populate() {
     { key: "lucas", name: "Lucas Rocha", areas: [["ROUPAS", "VOLUNTARIO"]] },
     { key: "bia", name: "Beatriz Gomes", areas: [["KIDS", "VOLUNTARIO"], ["ROUPAS", "VOLUNTARIO"]] },
     { key: "carlos", name: "Carlos Dias", areas: [["CESTAS", "VOLUNTARIO"], ["CADASTRO", "VOLUNTARIO"]] },
+    { key: "lia", name: "Dra. Lia Moreira", areas: [["SAUDE", "COORDENADOR"]] },
+    { key: "rui", name: "Dr. Rui Fernandes", areas: [["JURIDICO", "COORDENADOR"]] },
+    { key: "nina", name: "Nina Araújo", areas: [["BELEZA", "COORDENADOR"]] },
   ];
   const U: Record<string, string> = {};
   for (const p of people_) {
@@ -139,6 +144,9 @@ async function populate() {
     ROUPAS: [U.marta, U.lucas, U.bia],
     KIDS: [U.paulo, U.bia],
     CESTAS: [U.rita, U.carlos],
+    SAUDE: [U.lia],
+    JURIDICO: [U.rui],
+    BELEZA: [U.nina, U.bia],
   };
 
   // --- Eventos ---------------------------------------------------------------
@@ -436,6 +444,31 @@ async function populate() {
       await tx.insert(schema.distributionLines).values({ distributionId: distId, itemId: pendingKids.itemId, quantity: 1 });
       await tx.update(schema.stockMovements).set({ distributionId: distId }).where(eq(schema.stockMovements.id, mv.id));
     }
+
+    // Atendimentos de Saúde, Jurídico e Corte nos dois eventos (observações fictícias).
+    const types = await tx.select().from(schema.serviceTypes).where(eq(schema.serviceTypes.active, true));
+    const NOTES: Partial<Record<Area, string[]>> = {
+      SAUDE: ["PA 13x8. Orientada sobre alimentação.", "Glicemia 110 em jejum.", "Encaminhada à UBS para consulta.", ""],
+      JURIDICO: ["Orientado sobre pedido de BPC no INSS.", "Precisa trazer certidão de nascimento.", "Encaminhado à Defensoria.", ""],
+      BELEZA: ["", "", "Corte infantil."],
+    };
+    const svcRows: (typeof schema.services.$inferInsert)[] = [];
+    const plan: [string, string, string[]][] = [[oct.id, octDate, octFamilies.map((f) => f.id)], [nov.id, today, families.slice(20, 32).map((f) => f.id)]];
+    for (const [eventId, date, famIds] of plan) {
+      for (const famId of famIds) {
+        const fam = families.find((f) => f.id === famId)!;
+        for (const m of fam.members) {
+          for (const area of ["SAUDE", "JURIDICO", "BELEZA"] as const) {
+            const p = area === "SAUDE" ? (m.age >= 18 ? 0.45 : 0.1) : area === "JURIDICO" ? (m.responsible ? 0.3 : 0) : 0.35;
+            const options = types.filter((t) => t.area === area);
+            if (!options.length || !chance(p)) continue;
+            const note = pick(NOTES[area] ?? [""]);
+            svcRows.push({ area, serviceTypeId: pick(options).id, eventId, familyId: famId, personId: m.id, notes: note || null, userId: pick(areaUsers[area]), createdAt: at(date) });
+          }
+        }
+      }
+    }
+    if (svcRows.length) await tx.insert(schema.services).values(svcRows);
 
     // Limites por pessoa nos dois eventos.
     for (const eventId of [oct.id, nov.id]) {

@@ -27,6 +27,13 @@ const CATEGORIES: { area: Area; name: string; sizeType: SizeType }[] = [
   { area: "CESTAS", name: "Cesta básica", sizeType: "NENHUM" },
 ];
 
+// Tipos de atendimento sugeridos; o coordenador da área edita depois.
+const SERVICE_TYPES: { area: Area; name: string }[] = [
+  ...["Aferição de pressão", "Glicemia", "Consulta médica", "Orientação de saúde", "Odontologia"].map((name) => ({ area: "SAUDE" as const, name })),
+  ...["Orientação jurídica", "Documentos (RG, CPF, certidões)", "Aposentadoria / BPC", "Direito de família", "Trabalhista"].map((name) => ({ area: "JURIDICO" as const, name })),
+  ...["Corte de cabelo", "Barba", "Escova / penteado", "Manicure"].map((name) => ({ area: "BELEZA" as const, name })),
+];
+
 async function main() {
   const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD, DATABASE_URL } = process.env;
   if (!DATABASE_URL) throw new Error("Defina DATABASE_URL no .env");
@@ -48,6 +55,7 @@ async function main() {
     .onConflictDoNothing({ target: schema.users.email });
 
   await db.insert(schema.categories).values(CATEGORIES).onConflictDoNothing();
+  await db.insert(schema.serviceTypes).values(SERVICE_TYPES).onConflictDoNothing();
 
   // Cesta básica: uma variante única, para o estoque de cestas.
   const basket = await db.query.categories.findFirst({

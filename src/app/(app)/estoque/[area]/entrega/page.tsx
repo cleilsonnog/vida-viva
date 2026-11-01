@@ -22,7 +22,7 @@ import {
 import { ageFrom, formatDate, todayIso } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 import { deliver } from "../../actions";
-import { FamilySearch } from "../family-search";
+import { FamilySearch } from "@/components/family-search";
 import { DeliveryForm } from "./delivery-form";
 
 export const metadata: Metadata = { title: "Entrega" };

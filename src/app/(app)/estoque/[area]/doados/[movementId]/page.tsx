@@ -9,7 +9,7 @@ import { getFamily } from "@/lib/data/families";
 import { listPendingDonations } from "@/lib/data/stock";
 import { searchSchema } from "@/lib/validations";
 import { assignRecipient } from "../../../actions";
-import { FamilySearch } from "../../family-search";
+import { FamilySearch } from "@/components/family-search";
 import { RecipientForm } from "./recipient-form";
 
 export const metadata: Metadata = { title: "Informar destinatário" };

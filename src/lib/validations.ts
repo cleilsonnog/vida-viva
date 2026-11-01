@@ -249,6 +249,16 @@ export const ruleSchema = z.object({
     .max(100),
 });
 
+export const serviceSchema = z.object({
+  personId: z.uuid("Escolha quem foi atendido"),
+  serviceTypeId: z.uuid("Escolha o serviço"),
+  notes: optionalText(2000),
+});
+
+export const serviceTypeSchema = z.object({
+  name: z.string().trim().min(2, "Nome muito curto").max(80),
+});
+
 export const searchSchema = z.object({
   q: z.string().trim().max(100).catch(""),
 });

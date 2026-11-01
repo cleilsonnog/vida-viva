@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { PasswordInput } from "@/components/password-input";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import { login } from "./actions";
 
@@ -14,10 +15,9 @@ export function LoginForm() {
         <Input id="email" name="email" type="email" autoComplete="username" required />
       </Field>
       <Field label="Senha" htmlFor="password" errors={state?.errors?.password}>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
         />

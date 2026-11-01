@@ -21,8 +21,8 @@ import {
 // Enums
 // ---------------------------------------------------------------------------
 
-// Áreas da ação. Novas áreas (SAUDE, BELEZA, JURIDICO) entram aqui depois.
-export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS"]);
+// Áreas da ação. ROUPAS/KIDS/CESTAS usam o estoque; SAUDE/JURIDICO/BELEZA registram atendimentos.
+export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA"]);
 export const areaRoleEnum = pgEnum("area_role", ["COORDENADOR", "VOLUNTARIO"]);
 
 export const registrationStatusEnum = pgEnum("registration_status", [
@@ -379,6 +379,47 @@ export const basketEnrollments = pgTable(
     uniqueIndex("basket_enrollments_open_idx")
       .on(t.familyId)
       .where(sql`${t.status} <> 'ENCERRADA'`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Atendimentos (Saúde, Jurídico, Corte de cabelo): sem estoque, só o registro
+// ---------------------------------------------------------------------------
+
+export const serviceTypes = pgTable(
+  "service_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    area: areaEnum("area").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [uniqueIndex("service_types_area_name_idx").on(t.area, t.name)],
+);
+
+export const services = pgTable(
+  "services",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    area: areaEnum("area").notNull(),
+    serviceTypeId: uuid("service_type_id")
+      .notNull()
+      .references(() => serviceTypes.id),
+    eventId: uuid("event_id").references(() => events.id),
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id, { onDelete: "cascade" }),
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    // Sigilo: só quem é da área vê (saúde é dado sensível pela LGPD).
+    notes: text("notes"),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("services_family_idx").on(t.familyId),
+    index("services_area_created_idx").on(t.area, t.createdAt),
   ],
 );
 

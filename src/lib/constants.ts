@@ -1,6 +1,6 @@
 // Rótulos em português para os enums do banco. Mantém as telas consistentes.
 
-export const AREAS = ["CADASTRO", "ROUPAS", "KIDS", "CESTAS"] as const;
+export const AREAS = ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA"] as const;
 export type Area = (typeof AREAS)[number];
 
 export const AREA_LABELS: Record<Area, string> = {
@@ -8,7 +8,19 @@ export const AREA_LABELS: Record<Area, string> = {
   ROUPAS: "Roupas (loja)",
   KIDS: "Espaço Kids",
   CESTAS: "Cestas básicas",
+  SAUDE: "Saúde",
+  JURIDICO: "Assistência jurídica",
+  BELEZA: "Corte de cabelo",
 };
+
+// Áreas de atendimento (sem estoque). A URL usa o nome em minúsculas.
+export const SERVICE_AREAS = ["SAUDE", "JURIDICO", "BELEZA"] as const;
+export type ServiceArea = (typeof SERVICE_AREAS)[number];
+
+export function parseServiceArea(slug: string): ServiceArea | null {
+  const area = slug.toUpperCase();
+  return (SERVICE_AREAS as readonly string[]).includes(area) ? (area as ServiceArea) : null;
+}
 
 export const AREA_ROLES = ["COORDENADOR", "VOLUNTARIO"] as const;
 export type AreaRole = (typeof AREA_ROLES)[number];
@@ -171,4 +183,7 @@ export const AREA_COLORS: Record<Area, string> = {
   ROUPAS: "var(--color-area-roupas)",
   KIDS: "var(--color-area-kids)",
   CESTAS: "var(--color-area-cestas)",
+  SAUDE: "var(--color-area-saude)",
+  JURIDICO: "var(--color-area-juridico)",
+  BELEZA: "var(--color-area-beleza)",
 };

@@ -9,10 +9,12 @@ import {
   families,
   items,
   people,
+  services,
+  serviceTypes,
   stockMovements,
 } from "@/db/schema";
 import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
-import { AREA_LABELS, describeVariant, STOCK_AREAS, type StockArea } from "./constants";
+import { AREA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
 import { getStockBalance, listCategories } from "./data/stock";
 import { formatDate, todayIso } from "./text";
 
@@ -39,6 +41,36 @@ export type ReportType = keyof typeof REPORT_TYPES;
 export function stockAreasFor(user: CurrentUser): StockArea[] {
   const allowed = reportAreas(user);
   return STOCK_AREAS.filter((a) => allowed.includes(a));
+}
+
+// Atendimentos (Saúde, Jurídico, Corte) por área e serviço. Só contagens: a observação é sigilosa.
+async function servicesTable(user: CurrentUser, where: ReturnType<typeof sql>): Promise<{ table: ReportTable; total: number } | null> {
+  const allowed = reportAreas(user);
+  const areas = SERVICE_AREAS.filter((a) => allowed.includes(a));
+  if (!areas.length) return null;
+  const rows = await db
+    .select({
+      area: services.area,
+      type: serviceTypes.name,
+      n: sql<number>`count(*)::int`,
+      people: sql<number>`count(distinct ${services.personId})::int`,
+    })
+    .from(services)
+    .innerJoin(serviceTypes, eq(serviceTypes.id, services.serviceTypeId))
+    .where(and(inArray(services.area, areas), where))
+    .groupBy(services.area, serviceTypes.name)
+    .orderBy(asc(services.area), desc(sql`count(*)`));
+  const body: Cell[][] = rows.map((r) => [AREA_LABELS[r.area], r.type, r.n, r.people]);
+  return {
+    total: sum(body, 2),
+    table: {
+      title: "Atendimentos (saúde, jurídico, corte)",
+      columns: [{ label: "Área" }, { label: "Serviço" }, { label: "Atendimentos", numeric: true }, { label: "Pessoas", numeric: true }],
+      rows: body,
+      total: ["Total", "", sum(body, 2), ""],
+      empty: "Nenhum atendimento.",
+    },
+  };
 }
 
 // Lista de nomes de famílias: só quem cuida do cadastro.
@@ -144,6 +176,8 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
     ];
   });
 
+  const svc = await servicesTable(user, sql`${services.eventId} = ${eventId}`);
+
   return {
     title: event.name,
     subtitle: `Evento de ${formatDate(event.date)}`,
@@ -152,8 +186,10 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
       { label: "Pessoas atendidas", value: totals.people },
       { label: "Itens entregues", value: delivered },
       { label: "Cadastros novos", value: newFamilies },
+      ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
     ],
     tables: [
+      ...(svc ? [svc.table] : []),
       {
         title: "Por área",
         columns: [
@@ -227,6 +263,8 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
     return [AREA_LABELS[area as StockArea], category, entradas, entregas, doado, descarte, ajuste, entradas - entregas - doado - descarte + ajuste];
   });
 
+  const svc = await servicesTable(user, sql`${localDate(services.createdAt)} between ${from} and ${to}`);
+
   return {
     title: REPORT_TYPES.periodo,
     subtitle: `De ${formatDate(from)} a ${formatDate(to)}`,
@@ -235,8 +273,10 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
       { label: "Entregues", value: sum(table, 3) },
       { label: "Doado avulso", value: sum(table, 4) },
       { label: "Descarte", value: sum(table, 5) },
+      ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
     ],
     tables: [
+      ...(svc ? [svc.table] : []),
       {
         title: "Por categoria",
         columns: [

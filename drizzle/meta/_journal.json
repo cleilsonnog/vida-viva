@@ -29,6 +29,13 @@
       "when": 1793573526649,
       "tag": "0003_troca_de_senha",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793574617625,
+      "tag": "0004_atendimentos",
+      "breakpoints": true
     }
   ]
 }

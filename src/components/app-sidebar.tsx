@@ -9,8 +9,12 @@ import {
   LayoutDashboard,
   LogOut,
   Puzzle,
+  Scale,
+  Scissors,
+  ShieldCheck,
   Shirt,
   ShoppingBasket,
+  Stethoscope,
   UserCog,
   UserPlus,
   Users,
@@ -81,6 +85,30 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
       { label: "Registrar doação", path: "/estoque/kids/doacao" },
     ],
   },
+  SAUDE: {
+    icon: Stethoscope,
+    href: "/atendimentos/saude",
+    links: [
+      { label: "Atendimentos", path: "/atendimentos/saude" },
+      { label: "Registrar atendimento", path: "/atendimentos/saude/novo" },
+    ],
+  },
+  JURIDICO: {
+    icon: Scale,
+    href: "/atendimentos/juridico",
+    links: [
+      { label: "Atendimentos", path: "/atendimentos/juridico" },
+      { label: "Registrar atendimento", path: "/atendimentos/juridico/novo" },
+    ],
+  },
+  BELEZA: {
+    icon: Scissors,
+    href: "/atendimentos/beleza",
+    links: [
+      { label: "Atendimentos", path: "/atendimentos/beleza" },
+      { label: "Registrar atendimento", path: "/atendimentos/beleza/novo" },
+    ],
+  },
   CESTAS: {
     icon: ShoppingBasket,
     href: "/estoque/cestas",
@@ -110,6 +138,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
   const admin = [
     { label: "Voluntários", href: "/voluntarios", icon: UserCog },
     { label: "Eventos", href: "/eventos", icon: CalendarDays },
+    { label: "Auditoria", href: "/auditoria", icon: ShieldCheck },
   ];
 
   return (
@@ -244,7 +273,11 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
                   </Avatar>
                   <span className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user.name}</span>
-                    <span className="truncate text-xs opacity-75">{user.isAdmin ? "Administrador" : "Voluntário"}</span>
+                    <span className="truncate text-xs opacity-75">{user.isAdmin
+                        ? "Administrador"
+                        : user.areas.some((a) => a.role === "COORDENADOR")
+                          ? "Coordenador"
+                          : "Voluntário"}</span>
                   </span>
                   <ChevronsUpDown className="ml-auto size-4" />
                 </SidebarMenuButton>

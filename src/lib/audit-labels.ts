@@ -1,0 +1,68 @@
+import { AREA_LABELS, type Area } from "./constants";
+
+// Textos da tela de auditoria. Ações e entidades são as que o código grava em audit().
+
+export const AUDIT_ACTIONS: Record<string, string> = {
+  LOGIN: "entrou no sistema",
+  LOGOUT: "saiu do sistema",
+  LOGIN_FAILED: "errou a senha ao entrar",
+  CREATE: "criou",
+  UPDATE: "alterou",
+  DELETE: "excluiu",
+  ACTIVATE: "ativou",
+  DEACTIVATE: "desativou",
+  SAIDA_DOACAO: "lançou uma saída \"Doado\"",
+  DESCARTE: "lançou um descarte",
+  AJUSTE_CONTAGEM: "corrigiu a contagem do estoque",
+  ASSIGN_RECIPIENT: "informou o destinatário de uma doação avulsa",
+  CHANGE_PASSWORD: "trocou a própria senha",
+  RESET_PASSWORD: "gerou senha temporária",
+};
+
+export const AUDIT_ENTITIES: Record<string, string> = {
+  user: "voluntário",
+  event: "evento",
+  family: "família",
+  person: "pessoa da família",
+  follow_up: "acompanhamento",
+  category: "categoria do estoque",
+  donation_batch: "doação recebida",
+  distribution: "entrega",
+  distribution_rule: "limite por pessoa",
+  stock_movement: "movimento de estoque",
+  service: "atendimento",
+  service_type: "serviço",
+};
+
+type Entry = { action: string; entity: string; details: unknown; targetUserName: string | null };
+
+// Frase sem o nome de quem fez: "registrou uma entrega em Roupas (loja)".
+export function describeAudit(e: Entry): string {
+  const d = (e.details ?? {}) as Record<string, unknown>;
+  const area = typeof d.area === "string" && d.area in AREA_LABELS ? AREA_LABELS[d.area as Area] : null;
+  const what = AUDIT_ENTITIES[e.entity] ?? e.entity;
+
+  if (["LOGIN", "LOGOUT", "LOGIN_FAILED", "CHANGE_PASSWORD"].includes(e.action)) {
+    return e.action === "LOGIN_FAILED" && typeof d.email === "string"
+      ? `${AUDIT_ACTIONS.LOGIN_FAILED} (${d.email})`
+      : AUDIT_ACTIONS[e.action];
+  }
+  if (e.action === "RESET_PASSWORD") return `gerou senha temporária para ${e.targetUserName ?? "um voluntário"}`;
+  if (e.entity === "donation_batch" && e.action === "CREATE") {
+    const origem = typeof d.import === "string" ? ` pela planilha ${d.import}` : "";
+    return `registrou doação de ${d.total ?? "?"} itens${area ? ` em ${area}` : ""}${origem}`;
+  }
+  if (e.entity === "distribution" && e.action === "CREATE") {
+    return `registrou uma entrega${area ? ` em ${area}` : ""}${d.override ? " (liberada acima do limite)" : ""}`;
+  }
+  if (e.entity === "service" && e.action === "CREATE") return `registrou um atendimento${area ? ` de ${area}` : ""}`;
+  if (e.entity === "stock_movement") {
+    const qty = typeof d.quantity === "number" ? ` (${d.quantity > 0 ? "+" : ""}${d.quantity})` : "";
+    return `${AUDIT_ACTIONS[e.action] ?? e.action}${qty}`;
+  }
+  if (e.entity === "user" && e.targetUserName) return `${AUDIT_ACTIONS[e.action] ?? e.action} o voluntário ${e.targetUserName}`;
+  if (e.entity === "person" && e.action === "DELETE" && typeof d.fullName === "string") {
+    return `removeu ${d.fullName} da família`;
+  }
+  return `${AUDIT_ACTIONS[e.action] ?? e.action.toLowerCase()} ${e.action === "CREATE" ? "um(a) " : ""}${what}`;
+}

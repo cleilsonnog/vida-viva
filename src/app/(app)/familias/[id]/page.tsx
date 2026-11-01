@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, ButtonLink, Card, Loading } from "@/components/ui";
-import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
+import { hasArea, isCoordinator, requireUser, type CurrentUser } from "@/lib/auth";
 import {
+  AREA_COLORS,
+  AREA_LABELS,
   FOLLOW_UP_LABELS,
   GENDER_LABELS,
   HOUSING_LABELS,
@@ -12,6 +14,7 @@ import {
   RELATIONSHIP_LABELS,
 } from "@/lib/constants";
 import { getFamily } from "@/lib/data/families";
+import { listFamilyServices } from "@/lib/data/services";
 import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
 import { FollowUpForm } from "./follow-up-form";
 import { RemovePersonButton } from "./remove-person-button";
@@ -147,6 +150,8 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </ul>
       </section>
 
+      <FamilyServices familyId={family.id} user={user} />
+
       {family.canSeeSocial && (
         <section className="space-y-3">
           <h2 className="text-lg font-medium">Acompanhamento</h2>
@@ -175,6 +180,39 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </section>
       )}
     </div>
+  );
+}
+
+// Atendimentos de Saúde, Jurídico e Corte: todos veem que houve; a observação, só quem é da área.
+async function FamilyServices({ familyId, user }: { familyId: string; user: CurrentUser }) {
+  const list = await listFamilyServices(familyId);
+  if (list.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-medium">Atendimentos</h2>
+      <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+        {list.map((s) => (
+          <li key={s.id} className="space-y-1 px-4 py-3">
+            <p className="text-sm">
+              <span className="font-medium" style={{ color: AREA_COLORS[s.area] }}>
+                {AREA_LABELS[s.area]}
+              </span>{" "}
+              · {s.typeName}
+              {s.personName && ` · ${s.personName}`}
+            </p>
+            <p className="text-xs text-stone-500">
+              {s.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+            </p>
+            {s.notes &&
+              (hasArea(user, s.area) ? (
+                <p className="whitespace-pre-line text-sm text-stone-800">{s.notes}</p>
+              ) : (
+                <p className="text-xs italic text-stone-500">Observação restrita à área.</p>
+              ))}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

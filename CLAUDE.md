@@ -110,6 +110,16 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   (paletas dos gráficos validadas para daltonismo — trocar só revalidando). Use `brand-*`, nunca `emerald-*` direto
 - Painel na página inicial (`src/app/(app)/page.tsx`, dados em [src/lib/data/dashboard.ts](src/lib/data/dashboard.ts)):
   indicadores, gráficos (só coordenador/admin, nas áreas que coordena), "Precisa de atenção"; atualiza a cada 60s
+- Atendimentos (`/atendimentos/[area]`, área = saude | juridico | beleza; migration 0004): sem fila e sem vagas,
+  o voluntário registra depois de atender — família → pessoa (obrigatória) → tipo de serviço → observação livre.
+  Tipos por área em `service_types` (sugeridos no `db:seed`; coordenador edita em `/tipos`). A observação é
+  sigilosa: só quem é da área lê (na ficha da família os outros veem "Observação restrita"); não vai para a
+  auditoria; relatórios mostram só contagens. Dados em [src/lib/data/services.ts](src/lib/data/services.ts).
+  Busca de família compartilhada em [src/components/family-search.tsx](src/components/family-search.tsx)
+- Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
+  paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou
+  entidade nova, inclua o rótulo lá. Também registra LOGOUT e LOGIN_FAILED (com o e-mail tentado).
+  `audit()` aceita `userId: null` (tentativa com e-mail inexistente). Dados da demo não geram auditoria
 - Senhas: o admin não digita senha. O cadastro (e "Gerar nova senha temporária" na edição) cria uma temporária
   ([src/lib/password.ts](src/lib/password.ts), ex.: `casa-verde-427`) mostrada uma vez, e marca
   `users.must_change_password` (migration 0003). Com a marca, `requireUser` redireciona tudo para `/trocar-senha`
