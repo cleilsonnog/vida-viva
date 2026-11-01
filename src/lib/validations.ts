@@ -119,21 +119,28 @@ export const followUpSchema = z.object({
   nextStep: optionalText(500),
 });
 
+// A senha não vem do formulário: o sistema gera uma temporária (ver lib/password.ts).
 export const userSchema = z.object({
   name: fullName,
   email: z.email("E-mail inválido").trim().toLowerCase(),
-  password: z.string().min(8, "A senha precisa de pelo menos 8 caracteres").max(72),
   isAdmin: checkbox,
   areas: z.array(z.object({ area: z.enum(AREAS), role: z.enum(AREA_ROLES) })),
 });
 
 export const userUpdateSchema = userSchema.extend({
-  password: z
-    .string()
-    .max(72)
-    .refine((v) => v === "" || v.length >= 8, "A senha precisa de pelo menos 8 caracteres"),
   active: checkbox,
 });
+
+// Troca de senha pelo próprio voluntário. A atual só não é pedida na troca obrigatória
+// do primeiro acesso (quem chega lá acabou de entrar com a temporária).
+export const passwordChangeSchema = z
+  .object({
+    current: z.string().max(72).optional(),
+    next: z.string().min(8, "A senha precisa de pelo menos 8 caracteres").max(72, "Máximo de 72 caracteres"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "As senhas não conferem" })
+  .refine((v) => !v.current || v.current !== v.next, { path: ["next"], message: "Use uma senha diferente da atual" });
 
 export const eventSchema = z.object({
   name: z.string().trim().min(3, "Nome muito curto").max(120),

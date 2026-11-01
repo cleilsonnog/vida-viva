@@ -100,6 +100,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   isAdmin: boolean("is_admin").notNull().default(false),
   active: boolean("active").notNull().default(true),
+  // Senha temporária (gerada pelo sistema): troca obrigatória no próximo acesso.
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   ...timestamps,
 });
 

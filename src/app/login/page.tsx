@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Card } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
@@ -9,7 +10,15 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-3xl font-semibold text-brand-800">Vida Viva</h1>
+          <Image
+            src="/brand/semeando-familia.png"
+            alt="Igreja Semeando Família"
+            width={634}
+            height={226}
+            priority
+            className="mx-auto h-auto w-full max-w-72"
+          />
+          <h1 className="mt-4 text-2xl font-semibold text-brand-800">Vida Viva</h1>
           <p className="mt-1 text-stone-600">Ação Social · Igreja Semeando Família</p>
         </div>
         <Card>

@@ -75,6 +75,8 @@
 }
 
 :root {
+  /* Valores literais: o Tailwind só emite --color-* usadas em classes, então var(--color-…) aqui
+     pode ficar vazia (foi o que deixou o menu claro). */
   --radius: 0.75rem;
   --background: oklch(0.985 0.002 165);
   --foreground: oklch(0.21 0.02 165);
@@ -82,33 +84,33 @@
   --card-foreground: oklch(0.21 0.02 165);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.02 165);
-  --primary: var(--color-brand-700);
+  --primary: oklch(50.8% 0.118 165.612); /* brand-700 */
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.96 0.008 165);
   --secondary-foreground: oklch(0.25 0.03 165);
   --muted: oklch(0.96 0.006 165);
   --muted-foreground: oklch(0.5 0.02 165);
-  --accent: var(--color-brand-50);
-  --accent-foreground: var(--color-brand-900);
+  --accent: oklch(97.9% 0.021 166.113); /* brand-50 */
+  --accent-foreground: oklch(37.8% 0.077 168.94); /* brand-900 */
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.92 0.008 165);
   --input: oklch(0.88 0.01 165);
-  --ring: var(--color-brand-600);
-  --chart-1: var(--color-area-roupas);
-  --chart-2: var(--color-area-kids);
-  --chart-3: var(--color-area-cestas);
-  --chart-4: var(--color-chart-new);
-  --chart-5: var(--color-chart-back);
+  --ring: oklch(59.6% 0.145 163.225); /* brand-600 */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
 
   /* Menu lateral escuro, verde da marca: identidade com texto bem legível. */
-  --sidebar: var(--color-brand-950);
+  --sidebar: oklch(26.2% 0.051 172.552); /* brand-950 */
   --sidebar-foreground: oklch(0.93 0.02 165);
-  --sidebar-primary: var(--color-brand-400);
-  --sidebar-primary-foreground: var(--color-brand-950);
+  --sidebar-primary: oklch(76.5% 0.177 163.223); /* brand-400 */
+  --sidebar-primary-foreground: oklch(26.2% 0.051 172.552);
   --sidebar-accent: oklch(0.33 0.055 168);
   --sidebar-accent-foreground: oklch(0.99 0 0);
   --sidebar-border: oklch(0.33 0.04 168);
-  --sidebar-ring: var(--color-brand-400);
+  --sidebar-ring: oklch(76.5% 0.177 163.223);
 }
 
 @layer base {

@@ -110,6 +110,14 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   (paletas dos gráficos validadas para daltonismo — trocar só revalidando). Use `brand-*`, nunca `emerald-*` direto
 - Painel na página inicial (`src/app/(app)/page.tsx`, dados em [src/lib/data/dashboard.ts](src/lib/data/dashboard.ts)):
   indicadores, gráficos (só coordenador/admin, nas áreas que coordena), "Precisa de atenção"; atualiza a cada 60s
+- Senhas: o admin não digita senha. O cadastro (e "Gerar nova senha temporária" na edição) cria uma temporária
+  ([src/lib/password.ts](src/lib/password.ts), ex.: `casa-verde-427`) mostrada uma vez, e marca
+  `users.must_change_password` (migration 0003). Com a marca, `requireUser` redireciona tudo para `/trocar-senha`
+  (fora do menu; a action `changePassword` em `src/app/trocar-senha/actions.ts` não pede a atual nesse caso).
+  "Alterar minha senha" fica em `/conta/senha` (menu do usuário no rodapé do menu lateral)
+- Logo da igreja em `public/brand/` (`semeando-familia.png` azul-marinho para fundo claro, `semeando-familia-branca.png` para o menu,
+  `semeando-familia-simbolo*.png` só o símbolo; ao trocar a imagem, troque o nome do arquivo — o Next guarda cache pelo nome); ícone da aba em `src/app/icon.png`. Em `:root` do globals.css use cores
+  literais: o Tailwind só emite `--color-*` que aparecem em classes/código, e `var()` de uma não emitida fica vazio
 - Dev: se o `next dev` servir algo antigo (export "is not a function" numa rota, ou CSS sem as classes novas),
   é cache do Turbopack — parar o servidor, `rm -rf .next` e subir de novo
 

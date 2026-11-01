@@ -6,7 +6,8 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { Loading, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
-import { updateUser } from "../actions";
+import { resetPassword, updateUser } from "../actions";
+import { ResetPassword } from "../reset-password";
 import { UserForm } from "../user-form";
 
 export const metadata: Metadata = { title: "Editar voluntário" };
@@ -31,5 +32,10 @@ async function EditUser({ params }: { params: PageProps<"/voluntarios/[id]">["pa
     with: { areas: { columns: { area: true, role: true } } },
   });
   if (!user) notFound();
-  return <UserForm action={updateUser.bind(null, user.id)} user={user} />;
+  return (
+    <div className="space-y-4">
+      <UserForm action={updateUser.bind(null, user.id)} user={user} />
+      <ResetPassword action={resetPassword.bind(null, user.id)} />
+    </div>
+  );
 }

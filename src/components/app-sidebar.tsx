@@ -5,7 +5,7 @@ import {
   ChartColumn,
   ChevronsUpDown,
   ClipboardList,
-  HeartHandshake,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Puzzle,
@@ -16,6 +16,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
@@ -114,20 +115,28 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
+        {/* Logo da igreja: inteira com o menu aberto, só o símbolo com ele recolhido. */}
+        <Link href="/" className="block rounded-lg px-2 pt-2 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:p-0">
+          <Image
+            src="/brand/semeando-familia-branca.png"
+            alt="Igreja Semeando Família"
+            width={634}
+            height={226}
+            priority
+            className="h-auto w-full max-w-52 group-data-[collapsible=icon]:hidden"
+          />
+          <Image
+            src="/brand/semeando-familia-simbolo-branca.png"
+            alt="Igreja Semeando Família"
+            width={222}
+            height={222}
+            className="hidden size-8 shrink-0 object-contain group-data-[collapsible=icon]:block"
+          />
+          <span className="mt-1 block text-xs font-medium tracking-wide text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
+            VIDA VIVA · AÇÃO SOCIAL
+          </span>
+        </Link>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/">
-                <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <HeartHandshake className="size-4" />
-                </span>
-                <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-semibold">Vida Viva</span>
-                  <span className="truncate text-xs opacity-75">Ação social</span>
-                </span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
@@ -243,6 +252,12 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
               <DropdownMenuContent side="top" align="start" className="w-56">
                 <DropdownMenuLabel>{user.name}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/conta/senha">
+                    <KeyRound />
+                    Alterar minha senha
+                  </Link>
+                </DropdownMenuItem>
                 <form action={logout}>
                   <DropdownMenuItem asChild>
                     <button type="submit" className="w-full">

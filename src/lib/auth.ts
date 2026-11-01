@@ -11,6 +11,7 @@ export type CurrentUser = {
   id: string;
   name: string;
   isAdmin: boolean;
+  mustChangePassword: boolean;
   areas: { area: Area; role: AreaRole }[];
 };
 
@@ -21,17 +22,25 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const user = await db.query.users.findFirst({
     where: eq(users.id, session.userId),
-    columns: { id: true, name: true, isAdmin: true, active: true },
+    columns: { id: true, name: true, isAdmin: true, active: true, mustChangePassword: true },
     with: { areas: { columns: { area: true, role: true } } },
   });
   if (!user || !user.active) return null;
 
-  return { id: user.id, name: user.name, isAdmin: user.isAdmin, areas: user.areas };
+  return {
+    id: user.id,
+    name: user.name,
+    isAdmin: user.isAdmin,
+    mustChangePassword: user.mustChangePassword,
+    areas: user.areas,
+  };
 });
 
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // Com senha temporária, só a tela de troca funciona (inclusive as actions).
+  if (user.mustChangePassword) redirect("/trocar-senha");
   return user;
 }
 

@@ -4,7 +4,8 @@ import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { AREA_LABELS, AREA_ROLE_LABELS, AREAS, type Area, type AreaRole } from "@/lib/constants";
-import type { FormState } from "@/lib/validations";
+import type { UserFormState } from "./actions";
+import { TempPassword } from "./temp-password";
 
 type User = {
   name: string;
@@ -18,12 +19,27 @@ export function UserForm({
   action: serverAction,
   user,
 }: {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  action: (state: UserFormState, formData: FormData) => Promise<UserFormState>;
   user?: User;
 }) {
   const [state, action, pending] = useActionState(serverAction, undefined);
   const e = state?.errors ?? {};
   const roleIn = (area: Area) => user?.areas.find((a) => a.area === area)?.role ?? "";
+
+  if (state?.tempPassword && state.email) {
+    return (
+      <div className="space-y-4">
+        <TempPassword email={state.email} password={state.tempPassword} />
+        <div className="flex gap-2">
+          <ButtonLink href="/voluntarios">Voltar para voluntários</ButtonLink>
+          {/* Recarrega a página: volta um formulário limpo. */}
+          <Button type="button" variant="secondary" onClick={() => window.location.reload()}>
+            Cadastrar outro
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ActionForm action={action} className="space-y-4">
@@ -34,14 +50,12 @@ export function UserForm({
         <Field label="E-mail (usado para entrar)" htmlFor="email" errors={e.email}>
           <Input id="email" name="email" type="email" required defaultValue={user?.email} />
         </Field>
-        <Field
-          label={user ? "Nova senha" : "Senha"}
-          htmlFor="password"
-          hint={user ? "Deixe em branco para manter a atual" : "Mínimo de 8 caracteres"}
-          errors={e.password}
-        >
-          <Input id="password" name="password" type="password" autoComplete="new-password" required={!user} />
-        </Field>
+        {!user && (
+          <p className="text-sm text-stone-600">
+            Ao salvar, o sistema gera uma senha temporária para você repassar. No primeiro acesso o voluntário cria
+            a dele.
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-4">

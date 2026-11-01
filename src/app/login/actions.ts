@@ -18,7 +18,7 @@ export async function login(_state: FormState, formData: FormData): Promise<Form
 
   const user = await db.query.users.findFirst({
     where: eq(users.email, parsed.data.email),
-    columns: { id: true, passwordHash: true, active: true },
+    columns: { id: true, passwordHash: true, active: true, mustChangePassword: true },
   });
   const valid = user && (await bcrypt.compare(parsed.data.password, user.passwordHash));
   if (!user || !valid || !user.active) {
@@ -27,7 +27,7 @@ export async function login(_state: FormState, formData: FormData): Promise<Form
 
   await createSession(user.id);
   await audit({ userId: user.id, action: "LOGIN", entity: "user", entityId: user.id });
-  redirect("/");
+  redirect(user.mustChangePassword ? "/trocar-senha" : "/");
 }
 
 export async function logout() {
