@@ -424,6 +424,52 @@ export const services = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Escala de voluntários: postos por setor em cada evento, com quantos são necessários
+// ---------------------------------------------------------------------------
+
+export const volunteerSlots = pgTable(
+  "volunteer_slots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    area: areaEnum("area").notNull(),
+    name: text("name").notNull(),
+    needed: integer("needed").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("volunteer_slots_event_area_name_idx").on(t.eventId, t.area, t.name),
+    check("volunteer_slots_needed_positive", sql`${t.needed} > 0`),
+  ],
+);
+
+// Quem está escalado: um voluntário com login ou só nome e telefone (quem vem ajudar sem conta).
+export const volunteerAssignments = pgTable(
+  "volunteer_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slotId: uuid("slot_id")
+      .notNull()
+      .references(() => volunteerSlots.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name"),
+    phone: text("phone"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("volunteer_assignments_slot_user_idx")
+      .on(t.slotId, t.userId)
+      .where(sql`${t.userId} is not null`),
+    check("volunteer_assignments_who", sql`${t.userId} is not null or ${t.name} is not null`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Auditoria (LGPD): quem fez o quê
 // ---------------------------------------------------------------------------
 

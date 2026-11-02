@@ -27,7 +27,7 @@ npm run db:demo:apagar  # remove só a demonstração
 
 Demonstração ([scripts/seed-demo.ts](scripts/seed-demo.ts)): tudo fica preso a voluntários `*@demo.vidaviva.local`
 (senha `demo1234`) e a eventos com "(demo)" no nome — é por isso que o apagar encontra o que remover.
-Sorteio com semente fixa. Os mínimos de estoque de Calçado, Agasalho, Brinquedo e Cesta básica são definidos
+Sorteio com semente fixa. A demo também monta a escala do evento de novembro. Os mínimos de estoque de Calçado, Agasalho, Brinquedo e Cesta básica são definidos
 pela demo e zerados pelo apagar.
 
 Variáveis em [.env.example](.env.example): `DATABASE_URL`, `SESSION_SECRET` (≥ 32 caracteres), `ADMIN_NAME/EMAIL/PASSWORD`.
@@ -126,6 +126,13 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   já ocorrido
 - Ficha da família mostra as entregas de todas as áreas (`listFamilyDistributions` em stock.ts, últimas 50) com os
   itens, o evento e quem entregou. Todos veem; o motivo de uma liberação só quem é da área da entrega
+- Escala de voluntários (`/escala` e `/escala/[area]`, qualquer área; migration 0005): por evento (`?evento=`, padrão
+  o ativo), cada setor tem postos (`volunteer_slots`: nome + quantos precisa) e quem está escalado
+  (`volunteer_assignments`: um usuário com login OU só nome/telefone de quem não tem conta). Coordenador da área
+  monta (criar/excluir posto, mudar o necessário, escalar/tirar, copiar postos de outro evento sem as pessoas);
+  quem é da área só vê. Falta = soma posto a posto (sobra num posto não cobre outro). Avisa quem já está em
+  outro posto no mesmo evento. Painel mostra "Escala: faltam N" nas áreas que o usuário coordena.
+  Dados em [src/lib/data/schedule.ts](src/lib/data/schedule.ts). Telefone de quem não tem conta não vai para a auditoria
 - Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
   paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou
   entidade nova, inclua o rótulo lá. Também registra LOGOUT e LOGIN_FAILED (com o e-mail tentado).

@@ -263,6 +263,32 @@ export const serviceTypeSchema = z.object({
   name: z.string().trim().min(2, "Nome muito curto").max(80),
 });
 
+// Escala de voluntários.
+const needed = z.coerce
+  .number({ error: "Informe quantos precisa" })
+  .int("Use número inteiro")
+  .min(1, "Mínimo 1")
+  .max(500, "Quantidade muito alta");
+
+export const slotSchema = z.object({
+  name: z.string().trim().min(2, "Dê um nome ao posto").max(80, "Nome muito longo"),
+  needed,
+});
+
+export const slotNeededSchema = z.object({ needed });
+
+// Escala alguém com login (userId) ou só pelo nome, para quem vem ajudar sem conta.
+export const assignmentSchema = z
+  .object({
+    userId: z.union([z.uuid(), z.literal("")]).nullish().transform((v) => v || null),
+    name: optionalText(120),
+    phone,
+  })
+  .refine((v) => v.userId || (v.name && v.name.length >= 3), {
+    path: ["name"],
+    message: "Escolha um voluntário ou escreva o nome",
+  });
+
 export const searchSchema = z.object({
   q: z.string().trim().max(100).catch(""),
 });

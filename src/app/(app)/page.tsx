@@ -14,7 +14,7 @@ import { ColumnChart, StockBars } from "@/components/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shadcn/card";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { canDecideBasketProgram, hasArea, isCoordinator, reportAreas, requireUser, type CurrentUser } from "@/lib/auth";
-import { AREA_COLORS, AREA_LABELS, STOCK_AREAS, stockAreaSlug, type StockArea } from "@/lib/constants";
+import { AREA_COLORS, AREA_LABELS, AREAS, areaSlug, STOCK_AREAS, stockAreaSlug, type StockArea } from "@/lib/constants";
 import {
   countEnrollmentsInReview,
   countFamiliesWithoutService,
@@ -26,6 +26,7 @@ import {
   getWeeklyFlow,
 } from "@/lib/data/dashboard";
 import { getActiveEvent } from "@/lib/data/events";
+import { listSchedule, summarize } from "@/lib/data/schedule";
 import { countPendingDonations, getLowStock } from "@/lib/data/stock";
 import { formatDate } from "@/lib/text";
 
@@ -249,6 +250,22 @@ async function Attention({ user, areas }: { user: CurrentUser; areas: StockArea[
     const [quick, without] = await Promise.all([countQuickRegistrations(), countFamiliesWithoutService()]);
     if (quick) items.push({ href: "/familias", text: `${quick} cadastros rápidos para completar` });
     if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
+  }
+  // Escala do evento ativo: setores que o usuário coordena e ainda têm posto descoberto.
+  const event = await getActiveEvent();
+  const coordinated = AREAS.filter((a) => isCoordinator(user, a));
+  if (event && coordinated.length > 0) {
+    const slots = await listSchedule(event.id, coordinated);
+    for (const area of coordinated) {
+      const { missing } = summarize(slots.filter((s) => s.area === area));
+      if (missing) {
+        items.push({
+          href: `/escala/${areaSlug(area)}?evento=${event.id}`,
+          text: `Escala: ${missing === 1 ? "falta 1 voluntário" : `faltam ${missing} voluntários`} em ${AREA_LABELS[area]}`,
+          warn: true,
+        });
+      }
+    }
   }
   if (canDecideBasketProgram(user)) {
     const review = await countEnrollmentsInReview();

@@ -84,6 +84,8 @@ async function clear() {
       await tx.delete(schema.followUps).where(inArray(schema.followUps.userId, demoUsers));
       await tx.delete(schema.services).where(inArray(schema.services.userId, demoUsers));
       if (families.length) await tx.delete(schema.families).where(inArray(schema.families.id, families));
+      // Escalados por um voluntário de demonstração (em qualquer evento) também saem.
+      await tx.delete(schema.volunteerAssignments).where(inArray(schema.volunteerAssignments.createdBy, demoUsers));
       await tx.delete(schema.auditLogs).where(inArray(schema.auditLogs.userId, demoUsers));
       await tx.delete(schema.users).where(inArray(schema.users.id, demoUsers));
     }
@@ -497,6 +499,40 @@ async function populate() {
       ...basketFamilies.map((f) => ({ familyId: f.id, status: "ATIVA" as const, startDate: "2026-10-01", reason: "Renda abaixo de ½ salário mínimo", approvedBy: U.rita })),
       ...octFamilies.filter((f) => !basketFamilies.includes(f)).slice(0, 3).map((f) => ({ familyId: f.id, status: "EM_AVALIACAO" as const, reason: "Indicação do cadastro" })),
     ]);
+    // Escala do evento de novembro: postos por setor, uns faltando gente, outros completos.
+    // [área, posto, necessário, escalados com login, escalados só pelo nome]
+    const SLOTS: [Area, string, number, string[], number][] = [
+      ["ROUPAS", "Atendimento adulto masculino", 5, [U.lucas], 2],
+      ["ROUPAS", "Atendimento adulto feminino", 8, [U.marta, U.bia], 7],
+      ["ROUPAS", "Bebê", 3, [], 1],
+      ["ROUPAS", "Infantil", 4, [], 4],
+      ["ROUPAS", "Reposição de itens", 4, [], 2],
+      ["ROUPAS", "Caixa / saída", 2, [], 2],
+      ["KIDS", "Recreação", 6, [U.paulo, U.bia], 2],
+      ["KIDS", "Entrega de brinquedos", 2, [], 2],
+      ["CESTAS", "Entrega de cestas", 3, [U.rita, U.carlos], 0],
+      ["CESTAS", "Montagem das cestas", 4, [], 4],
+      ["CADASTRO", "Recepção", 4, [U.joana], 1],
+      ["CADASTRO", "Cadastro completo", 3, [U.carlos], 2],
+      ["SAUDE", "Aferição de pressão", 3, [U.lia], 2],
+      ["JURIDICO", "Atendimento jurídico", 2, [U.rui], 0],
+      ["BELEZA", "Corte de cabelo", 4, [U.nina], 2],
+    ];
+    const coordinatorOf = (area: Area) => people_.find((p) => p.areas.some(([a, r]) => a === area && r === "COORDENADOR"))!.key;
+    for (const [area, name, needed, logins, free] of SLOTS) {
+      const [slot] = await tx.insert(schema.volunteerSlots).values({ eventId: nov.id, area, name, needed }).returning({ id: schema.volunteerSlots.id });
+      const createdBy = U[coordinatorOf(area)];
+      await tx.insert(schema.volunteerAssignments).values([
+        ...logins.map((userId) => ({ slotId: slot.id, userId, createdBy })),
+        ...Array.from({ length: free }, () => ({
+          slotId: slot.id,
+          name: `${pick([...FEMALE, ...MALE])} ${pick(SURNAMES)}`,
+          phone: chance(0.7) ? `119${int(1000, 9999)}${int(1000, 9999)}` : null,
+          createdBy,
+        })),
+      ]);
+    }
+
     for (const [name, side_] of Object.entries(MIN_STOCK)) {
       const total = allItems.filter((i) => i.name === name).reduce((s, i) => s + (balance.get(i.id) ?? 0), 0);
       const minStock = side_ === "abaixo" ? total + 10 : Math.max(1, Math.floor(total / 2));

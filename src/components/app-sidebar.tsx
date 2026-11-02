@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarCheck,
   CalendarDays,
   ChartColumn,
   ChevronsUpDown,
@@ -135,6 +136,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
   const general = [
     { label: "Painel", href: "/", icon: LayoutDashboard },
     { label: "Famílias", href: "/familias", icon: Users },
+    ...(user.areas.length > 0 || user.isAdmin ? [{ label: "Escala", href: "/escala", icon: CalendarCheck }] : []),
     ...(user.canSeeReports ? [{ label: "Relatórios", href: "/relatorios", icon: ChartColumn }] : []),
   ];
   const admin = [

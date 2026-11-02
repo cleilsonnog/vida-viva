@@ -22,6 +22,16 @@ export function parseServiceArea(slug: string): ServiceArea | null {
   return (SERVICE_AREAS as readonly string[]).includes(area) ? (area as ServiceArea) : null;
 }
 
+// Qualquer área pela URL (escala de voluntários): nome em minúsculas.
+export function areaSlug(area: Area): string {
+  return area.toLowerCase();
+}
+
+export function parseArea(slug: string): Area | null {
+  const area = slug.toUpperCase();
+  return (AREAS as readonly string[]).includes(area) ? (area as Area) : null;
+}
+
 export const AREA_ROLES = ["COORDENADOR", "VOLUNTARIO"] as const;
 export type AreaRole = (typeof AREA_ROLES)[number];
 

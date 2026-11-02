@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   AJUSTE_CONTAGEM: "corrigiu a contagem do estoque",
   ASSIGN_RECIPIENT: "informou o destinatário de uma doação avulsa",
   CHANGE_PASSWORD: "trocou a própria senha",
+  COPY: "copiou",
   RESET_PASSWORD: "gerou senha temporária",
 };
 
@@ -33,6 +34,8 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   service: "atendimento",
   service_type: "serviço",
   basket_enrollment: "inscrição no programa de cestas",
+  volunteer_slot: "posto da escala",
+  volunteer_assignment: "voluntário na escala",
 };
 
 type Entry = { action: string; entity: string; details: unknown; targetUserName: string | null };
@@ -64,6 +67,16 @@ export function describeAudit(e: Entry): string {
       ENCERRADA: d.from === "EM_AVALIACAO" ? "recusou" : "encerrou",
     };
     if (typeof d.to === "string" && verbs[d.to]) return `${verbs[d.to]} uma inscrição no programa de cestas`;
+  }
+  if (e.entity === "volunteer_slot" || e.entity === "volunteer_assignment") {
+    const where = area ? ` em ${area}` : "";
+    const slot = typeof d.slot === "string" ? d.slot : typeof d.name === "string" ? d.name : "";
+    if (e.entity === "volunteer_slot" && e.action === "COPY") return `copiou ${d.total ?? ""} postos da escala de outro evento${where}`;
+    if (e.entity === "volunteer_slot" && e.action === "UPDATE") return `mudou para ${d.needed} o necessário no posto "${slot}"${where}`;
+    if (e.entity === "volunteer_assignment") {
+      return `${e.action === "CREATE" ? "escalou alguém no" : "tirou alguém do"} posto "${slot}"${where}`;
+    }
+    return `${e.action === "CREATE" ? "criou" : "excluiu"} o posto "${slot}" na escala${where}`;
   }
   if (e.entity === "service" && e.action === "CREATE") return `registrou um atendimento${area ? ` de ${area}` : ""}`;
   if (e.entity === "stock_movement") {
