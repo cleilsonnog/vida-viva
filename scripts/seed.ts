@@ -1,5 +1,5 @@
 // Cria o primeiro administrador e o catálogo inicial. Pode rodar mais de uma vez.
-// Uso: npm run db:seed
+// Uso: npm run db:seed (banco do .env) ou npm run db:seed:neon (só o .env.neon, sem cair no .env)
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -36,9 +36,9 @@ const SERVICE_TYPES: { area: Area; name: string }[] = [
 
 async function main() {
   const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD, DATABASE_URL } = process.env;
-  if (!DATABASE_URL) throw new Error("Defina DATABASE_URL no .env");
+  if (!DATABASE_URL) throw new Error("Defina DATABASE_URL no .env (ou no .env.neon)");
   if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 8) {
-    throw new Error("Defina ADMIN_EMAIL e ADMIN_PASSWORD (mín. 8 caracteres) no .env");
+    throw new Error("Defina ADMIN_EMAIL e ADMIN_PASSWORD (mín. 8 caracteres) no .env (ou no .env.neon)");
   }
 
   const pool = new Pool({ connectionString: DATABASE_URL });

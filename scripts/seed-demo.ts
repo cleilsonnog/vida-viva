@@ -26,6 +26,23 @@ type Area = (typeof schema.areaEnum.enumValues)[number];
 type Gender = (typeof schema.itemGenderEnum.enumValues)[number];
 type AgeGroup = (typeof schema.ageGroupEnum.enumValues)[number];
 
+// Trava: a demo só roda contra um banco local, para nunca sujar a produção (Neon).
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"];
+const demoHost = (() => {
+  try {
+    return new URL(process.env.DATABASE_URL ?? "").hostname;
+  } catch {
+    return "";
+  }
+})();
+if (!LOCAL_HOSTS.includes(demoHost) && process.env.ALLOW_DEMO !== "1") {
+  console.error(
+    `Abortado: DATABASE_URL aponta para "${demoHost || "(vazio)"}", que não é um banco local.\n` +
+      "A demonstração só roda em localhost. Se for mesmo um banco de testes, use ALLOW_DEMO=1.",
+  );
+  process.exit(1);
+}
+
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle({ client: pool, schema });
 

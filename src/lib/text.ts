@@ -56,13 +56,13 @@ export function formatDate(value: string | Date | null | undefined): string {
   return new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-export function ageFrom(birthDate: string | null | undefined, today = new Date()): number | null {
+// "Hoje" no fuso de São Paulo: na Vercel o servidor roda em UTC e viraria o dia às 21h.
+export function ageFrom(birthDate: string | null | undefined, today = todayIso()): number | null {
   if (!birthDate) return null;
   const [y, m, d] = birthDate.split("-").map(Number);
-  let age = today.getFullYear() - y;
-  const beforeBirthday =
-    today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d);
-  if (beforeBirthday) age--;
+  const [ty, tm, td] = today.split("-").map(Number);
+  let age = ty - y;
+  if (tm < m || (tm === m && td < d)) age--;
   return age;
 }
 

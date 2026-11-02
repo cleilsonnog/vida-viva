@@ -2,6 +2,9 @@
   "name": "vida-viva",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,8 +13,10 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:neon": "test -f .env.neon || { echo 'Falta o arquivo .env.neon' >&2; exit 1; }; DOTENV_CONFIG_PATH=.env.neon drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed:neon": "test -f .env.neon || { echo 'Falta o arquivo .env.neon' >&2; exit 1; }; DOTENV_CONFIG_PATH=.env.neon tsx scripts/seed.ts",
     "db:demo": "tsx scripts/seed-demo.ts",
     "db:demo:apagar": "tsx scripts/seed-demo.ts --apagar"
   },
