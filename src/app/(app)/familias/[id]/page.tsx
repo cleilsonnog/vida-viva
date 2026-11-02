@@ -3,19 +3,31 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, ButtonLink, Card, Loading } from "@/components/ui";
-import { hasArea, isCoordinator, requireUser, type CurrentUser } from "@/lib/auth";
+import {
+  canDecideBasketProgram,
+  canSeeBasketProgram,
+  hasArea,
+  isCoordinator,
+  requireUser,
+  type CurrentUser,
+} from "@/lib/auth";
 import {
   AREA_COLORS,
   AREA_LABELS,
+  ENROLLMENT_LABELS,
+  ENROLLMENT_TONES,
   FOLLOW_UP_LABELS,
   GENDER_LABELS,
   HOUSING_LABELS,
   INCOME_LABELS,
   RELATIONSHIP_LABELS,
 } from "@/lib/constants";
+import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
 import { listFamilyServices } from "@/lib/data/services";
 import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
+import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
+import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
 import { FollowUpForm } from "./follow-up-form";
 import { RemovePersonButton } from "./remove-person-button";
 
@@ -150,6 +162,8 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </ul>
       </section>
 
+      {canSeeBasketProgram(user) && <BasketProgram familyId={family.id} user={user} />}
+
       <FamilyServices familyId={family.id} user={user} />
 
       {family.canSeeSocial && (
@@ -180,6 +194,51 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </section>
       )}
     </div>
+  );
+}
+
+// Programa de cestas: só CADASTRO e CESTAS veem (o motivo da indicação é dado social).
+async function BasketProgram({ familyId, user }: { familyId: string; user: CurrentUser }) {
+  const list = await listFamilyEnrollments(familyId);
+  const open = list.find((e) => e.status !== "ENCERRADA");
+  const canDecide = canDecideBasketProgram(user);
+  return (
+    <section id="cestas" className="scroll-mt-4 space-y-3">
+      <h2 className="text-lg font-medium">Programa de cestas</h2>
+      {!open && (
+        <Card className="space-y-3">
+          <p className="text-sm text-stone-600">
+            {list.length === 0 ? "A família não está no programa." : "A última inscrição foi encerrada."} Para
+            receber cesta, ela precisa ser indicada e aprovada por um coordenador.
+          </p>
+          <EnrollmentForm familyId={familyId} />
+        </Card>
+      )}
+      {list.length > 0 && (
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {list.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="space-y-0.5">
+                <p>
+                  <Badge tone={ENROLLMENT_TONES[e.status]}>{ENROLLMENT_LABELS[e.status]}</Badge>
+                </p>
+                <p className="text-sm text-stone-600">
+                  {[
+                    `Indicada em ${formatDate(e.createdAt)}`,
+                    e.startDate && `aprovada em ${formatDate(e.startDate)}${e.approvedBy ? ` por ${e.approvedBy}` : ""}`,
+                    e.endDate && `encerrada em ${formatDate(e.endDate)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                {e.reason && <p className="text-sm text-stone-800">{e.reason}</p>}
+              </div>
+              {canDecide && <EnrollmentActions id={e.id} status={e.status} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

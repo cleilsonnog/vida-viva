@@ -32,6 +32,7 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   stock_movement: "movimento de estoque",
   service: "atendimento",
   service_type: "serviço",
+  basket_enrollment: "inscrição no programa de cestas",
 };
 
 type Entry = { action: string; entity: string; details: unknown; targetUserName: string | null };
@@ -54,6 +55,15 @@ export function describeAudit(e: Entry): string {
   }
   if (e.entity === "distribution" && e.action === "CREATE") {
     return `registrou uma entrega${area ? ` em ${area}` : ""}${d.override ? " (liberada acima do limite)" : ""}`;
+  }
+  if (e.entity === "basket_enrollment") {
+    if (e.action === "CREATE") return "indicou uma família para o programa de cestas";
+    const verbs: Record<string, string> = {
+      ATIVA: d.from === "PAUSADA" ? "reativou" : "aprovou",
+      PAUSADA: "pausou",
+      ENCERRADA: d.from === "EM_AVALIACAO" ? "recusou" : "encerrou",
+    };
+    if (typeof d.to === "string" && verbs[d.to]) return `${verbs[d.to]} uma inscrição no programa de cestas`;
   }
   if (e.entity === "service" && e.action === "CREATE") return `registrou um atendimento${area ? ` de ${area}` : ""}`;
   if (e.entity === "stock_movement") {

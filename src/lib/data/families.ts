@@ -93,7 +93,6 @@ export async function getFamily(id: string, user: CurrentUser) {
         orderBy: [desc(followUps.date), desc(followUps.createdAt)],
         with: { user: { columns: { name: true } } },
       },
-      enrollments: true,
     },
   });
   if (!family) return null;
@@ -106,7 +105,6 @@ export async function getFamily(id: string, user: CurrentUser) {
       governmentBenefits: null,
       socialNotes: null,
       followUps: [],
-      enrollments: [],
       canSeeSocial,
     };
   }

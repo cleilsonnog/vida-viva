@@ -1,10 +1,11 @@
 "use server";
 
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, type Tx } from "@/db";
 import {
+  basketEnrollments,
   categories,
   distributionLines,
   distributionRules,
@@ -17,7 +18,7 @@ import {
 } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { isCoordinator, requireArea } from "@/lib/auth";
-import { describeVariant, stockAreaSlug, type StockArea } from "@/lib/constants";
+import { basketBlockReason, describeVariant, stockAreaSlug, type StockArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { getReceivedInEvent, listCategories, listRules, lockBalances } from "@/lib/data/stock";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
@@ -300,12 +301,13 @@ export async function adjustStock(
 
 export type DeliveryState =
   | (NonNullable<FormState> & {
-      // Limites estourados: o coordenador pode liberar com justificativa.
+      // Limites estourados (ou cesta sem inscrição ativa): o coordenador pode liberar com justificativa.
       exceeded?: string[];
     })
   | undefined;
 
-// Entrega: roupas e brinquedos vão para uma pessoa; a cesta vai para a família, uma por mês.
+// Entrega: roupas e brinquedos vão para uma pessoa; a cesta vai para a família, uma por mês,
+// e só para quem tem inscrição ATIVA no programa (o coordenador pode liberar).
 export async function deliver(
   area: StockArea,
   familyId: string,
@@ -380,6 +382,21 @@ export async function deliver(
         return {
           message: `Saldo insuficiente: ${short.map((id) => `${label(id)} — tem ${balances.get(id)}`).join("; ")}.`,
         };
+      }
+
+      if (!perPerson && !input.override) {
+        const [enrollment] = await tx
+          .select({ status: basketEnrollments.status })
+          .from(basketEnrollments)
+          .where(and(eq(basketEnrollments.familyId, familyId), ne(basketEnrollments.status, "ENCERRADA")));
+        if (enrollment?.status !== "ATIVA") {
+          return {
+            exceeded: [basketBlockReason(enrollment?.status)],
+            message: isCoordinator(user, area)
+              ? "Família sem inscrição ativa. Marque a liberação e explique o motivo."
+              : "Família sem inscrição ativa. Chame um coordenador para liberar.",
+          };
+        }
       }
 
       if (perPerson && event && !input.override) {

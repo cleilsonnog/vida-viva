@@ -116,6 +116,14 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   sigilosa: só quem é da área lê (na ficha da família os outros veem "Observação restrita"); não vai para a
   auditoria; relatórios mostram só contagens. Dados em [src/lib/data/services.ts](src/lib/data/services.ts).
   Busca de família compartilhada em [src/components/family-search.tsx](src/components/family-search.tsx)
+- Programa de cestas (`/programa-cestas`, sem migration: `basket_enrollments` já existia). Lista por status
+  (em avaliação → ativa ⇄ pausada → encerrada) e seção "Programa de cestas" na ficha (`#cestas`). Qualquer um de
+  CADASTRO ou CESTAS indica a família; coordenador de CADASTRO ou de CESTAS aprova/recusa/pausa/reativa/encerra
+  (`canSeeBasketProgram`/`canDecideBasketProgram` em auth.ts; transições em `ENROLLMENT_TRANSITIONS`). O motivo da
+  indicação é dado social: não vai para a auditoria e só CADASTRO/CESTAS veem. Dados em [src/lib/data/baskets.ts](src/lib/data/baskets.ts).
+  A entrega de cesta exige inscrição `ATIVA`; sem ela, só coordenador de CESTAS libera, com motivo (`overrideBy`/
+  `overrideReason`). A doação avulsa ("Doado") atribuída depois a uma família NÃO checa inscrição — registra um fato
+  já ocorrido
 - Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
   paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou
   entidade nova, inclua o rótulo lá. Também registra LOGOUT e LOGIN_FAILED (com o e-mail tentado).
@@ -132,8 +140,10 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   é cache do Turbopack — parar o servidor, `rm -rf .next` e subir de novo
 
 Próximo:
-1. Programa de cestas: `basket_enrollments` (avaliação → ativa/pausada/encerrada). Hoje qualquer família
-   pode receber cesta; decidir se a entrega deve exigir inscrição `ATIVA`
-2. Mostrar as entregas na ficha da família; relatórios do evento (entregas por área, saldo final)
+1. Mostrar as entregas na ficha da família
+2. Deploy: Vercel + Neon (planejado). Checklist: merge na `main` e repositório no GitHub; projeto Neon na região
+   São Paulo (sa-east-1) com a URL "pooled"; na Vercel, funções na região `gru1` e variáveis `DATABASE_URL` e
+   `SESSION_SECRET` NOVO (não reaproveitar o local); rodar `db:migrate` e `db:seed` contra a Neon (NUNCA
+   `db:demo`); trocar a senha do admin no primeiro acesso; conferir o backup/restauração da Neon
 
 Mantenha esta seção atualizada ao terminar cada etapa.

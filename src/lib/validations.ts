@@ -119,6 +119,10 @@ export const followUpSchema = z.object({
   nextStep: optionalText(500),
 });
 
+export const enrollmentSchema = z.object({
+  reason: optionalText(500),
+});
+
 // A senha não vem do formulário: o sistema gera uma temporária (ver lib/password.ts).
 export const userSchema = z.object({
   name: fullName,

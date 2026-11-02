@@ -59,6 +59,22 @@ export async function requireArea(area: Area, opts: { coordinator?: boolean } = 
   return user;
 }
 
+// Programa de cestas: CADASTRO indica e acompanha junto com CESTAS; coordenador de qualquer uma decide.
+export function canSeeBasketProgram(user: CurrentUser): boolean {
+  return hasArea(user, "CADASTRO") || hasArea(user, "CESTAS");
+}
+
+export function canDecideBasketProgram(user: CurrentUser): boolean {
+  return isCoordinator(user, "CADASTRO") || isCoordinator(user, "CESTAS");
+}
+
+export async function requireBasketProgram(opts: { coordinator?: boolean } = {}) {
+  const user = await requireUser();
+  const allowed = opts.coordinator ? canDecideBasketProgram(user) : canSeeBasketProgram(user);
+  if (!allowed) redirect("/sem-acesso");
+  return user;
+}
+
 export async function requireAdmin() {
   const user = await requireUser();
   if (!user.isAdmin) redirect("/sem-acesso");

@@ -13,7 +13,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ColumnChart, StockBars } from "@/components/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shadcn/card";
 import { Skeleton } from "@/components/shadcn/skeleton";
-import { hasArea, isCoordinator, reportAreas, requireUser, type CurrentUser } from "@/lib/auth";
+import { canDecideBasketProgram, hasArea, isCoordinator, reportAreas, requireUser, type CurrentUser } from "@/lib/auth";
 import { AREA_COLORS, AREA_LABELS, STOCK_AREAS, stockAreaSlug, type StockArea } from "@/lib/constants";
 import {
   countEnrollmentsInReview,
@@ -250,10 +250,14 @@ async function Attention({ user, areas }: { user: CurrentUser; areas: StockArea[
     if (quick) items.push({ href: "/familias", text: `${quick} cadastros rápidos para completar` });
     if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
   }
-  if (isCoordinator(user, "CESTAS")) {
+  if (canDecideBasketProgram(user)) {
     const review = await countEnrollmentsInReview();
-    // Ainda sem tela do programa de cestas: só o aviso.
-    if (review) items.push({ text: `${review} inscrições de cesta em avaliação` });
+    if (review) {
+      items.push({
+        href: "/programa-cestas?status=EM_AVALIACAO",
+        text: `${review} ${review === 1 ? "inscrição" : "inscrições"} de cesta em avaliação`,
+      });
+    }
   }
 
   return (

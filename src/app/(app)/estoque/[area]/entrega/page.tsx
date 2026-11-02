@@ -6,11 +6,13 @@ import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { isCoordinator, requireArea, type CurrentUser } from "@/lib/auth";
 import {
   AREA_LABELS,
+  basketBlockReason,
   describeVariant,
   parseStockArea,
   stockAreaSlug,
   type StockArea,
 } from "@/lib/constants";
+import { getOpenEnrollment } from "@/lib/data/baskets";
 import { getActiveEvent } from "@/lib/data/events";
 import { getFamily } from "@/lib/data/families";
 import {
@@ -77,11 +79,12 @@ async function FamilyDelivery({
   saved: boolean;
 }) {
   const perPerson = area !== "CESTAS";
-  const [family, event, available, deliveries] = await Promise.all([
+  const [family, event, available, deliveries, enrollment] = await Promise.all([
     getFamily(familyId, user),
     getActiveEvent(),
     listAvailableItems(area),
     listFamilyDeliveries(familyId, area),
+    perPerson ? null : getOpenEnrollment(familyId),
   ]);
   if (!family) notFound();
   const [rules, received] =
@@ -93,6 +96,8 @@ async function FamilyDelivery({
   const responsible = family.people.find((p) => p.isResponsible);
   const thisMonth = `${todayIso().slice(0, 7)}-01`;
   const basketThisMonth = !perPerson && deliveries.some((d) => d.referenceMonth === thisMonth);
+  // Cesta só com inscrição ativa; sem ela, o caixa já abre pedindo a liberação do coordenador.
+  const blocked = !perPerson && enrollment?.status !== "ATIVA" ? [basketBlockReason(enrollment?.status)] : undefined;
 
   const people = family.people.map((p) => {
     const age = ageFrom(p.birthDate);
@@ -125,9 +130,16 @@ async function FamilyDelivery({
           <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
           <p className="text-lg font-medium">{responsible?.fullName ?? "Família sem responsável"}</p>
         </div>
-        <Link href={`/estoque/${slug}/entrega`} className="text-sm text-brand-800 underline">
-          Trocar família
-        </Link>
+        <div className="flex gap-4 text-sm">
+          {!perPerson && (
+            <Link href={`/familias/${familyId}#cestas`} className="text-brand-800 underline">
+              Ver inscrição
+            </Link>
+          )}
+          <Link href={`/estoque/${slug}/entrega`} className="text-brand-800 underline">
+            Trocar família
+          </Link>
+        </div>
       </Card>
 
       {perPerson && !event && (
@@ -165,6 +177,7 @@ async function FamilyDelivery({
             balance: i.balance,
           }))}
           canOverride={isCoordinator(user, area)}
+          blocked={blocked}
         />
       )}
 

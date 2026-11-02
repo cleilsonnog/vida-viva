@@ -16,12 +16,15 @@ export function DeliveryForm({
   people,
   items,
   canOverride,
+  blocked,
 }: {
   action: (state: DeliveryState, formData: FormData) => Promise<DeliveryState>;
   perPerson: boolean;
   people: Person[];
   items: Item[];
   canOverride: boolean;
+  // Motivos conhecidos antes de enviar (cesta sem inscrição ativa).
+  blocked?: string[];
 }) {
   const [state, action, pending] = useActionState(deliveryAction, undefined);
   const [personId, setPersonId] = useState("");
@@ -42,6 +45,7 @@ export function DeliveryForm({
   const lines = items.filter((i) => cart.has(i.id));
   const total = lines.reduce((s, i) => s + cart.get(i.id)!, 0);
   const person = people.find((p) => p.id === personId);
+  const reasons = state?.exceeded?.length ? state.exceeded : (blocked ?? []);
 
   function change(item: Item, delta: number) {
     setCart((c) => {
@@ -201,11 +205,13 @@ export function DeliveryForm({
           <Input id="notes" name="notes" />
         </Field>
 
-        {Boolean(state?.exceeded?.length || errors.overrideReason) && (
+        {Boolean(reasons.length || errors.overrideReason) && (
           <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <p className="font-medium text-amber-900">Acima do limite do evento</p>
+            <p className="font-medium text-amber-900">
+              {perPerson ? "Acima do limite do evento" : "Sem inscrição ativa no programa"}
+            </p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
-              {state?.exceeded?.map((e) => (
+              {reasons.map((e) => (
                 <li key={e}>{e}</li>
               ))}
             </ul>
@@ -216,15 +222,22 @@ export function DeliveryForm({
                   Sou coordenador e libero esta entrega.
                 </label>
                 <Field label="Motivo da liberação" htmlFor="overrideReason" errors={errors.overrideReason}>
-                  <Input id="overrideReason" name="overrideReason" placeholder="Ex.: família numerosa, frio" />
+                  <Input
+                    id="overrideReason"
+                    name="overrideReason"
+                    placeholder={perPerson ? "Ex.: família numerosa, frio" : "Ex.: emergência, avaliação marcada"}
+                  />
                 </Field>
               </>
+            )}
+            {blocked && !canOverride && (
+              <p className="text-sm text-amber-900">Chame um coordenador para liberar esta entrega.</p>
             )}
           </div>
         )}
 
         <FormMessage state={state} />
-        <Button type="submit" disabled={pending || total === 0} className="w-full">
+        <Button type="submit" disabled={pending || total === 0 || Boolean(blocked && !canOverride)} className="w-full">
           {pending ? "Salvando…" : perPerson ? `Finalizar entrega (${total})` : "Entregar cesta"}
         </Button>
       </Card>

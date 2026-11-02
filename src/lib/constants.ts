@@ -187,3 +187,45 @@ export const AREA_COLORS: Record<Area, string> = {
   JURIDICO: "var(--color-area-juridico)",
   BELEZA: "var(--color-area-beleza)",
 };
+
+// Programa de cestas: a família é indicada (em avaliação) e o coordenador ativa, pausa ou encerra.
+export const ENROLLMENT_STATUSES = ["EM_AVALIACAO", "ATIVA", "PAUSADA", "ENCERRADA"] as const;
+export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number];
+
+export const ENROLLMENT_LABELS: Record<EnrollmentStatus, string> = {
+  EM_AVALIACAO: "Em avaliação",
+  ATIVA: "Ativa",
+  PAUSADA: "Pausada",
+  ENCERRADA: "Encerrada",
+};
+
+export const ENROLLMENT_TONES: Record<EnrollmentStatus, "stone" | "emerald" | "amber" | "red"> = {
+  EM_AVALIACAO: "amber",
+  ATIVA: "emerald",
+  PAUSADA: "stone",
+  ENCERRADA: "red",
+};
+
+// Mudanças permitidas a partir de cada status (o botão mostra o verbo).
+export const ENROLLMENT_TRANSITIONS: Record<EnrollmentStatus, { to: EnrollmentStatus; label: string }[]> = {
+  EM_AVALIACAO: [
+    { to: "ATIVA", label: "Aprovar" },
+    { to: "ENCERRADA", label: "Recusar" },
+  ],
+  ATIVA: [
+    { to: "PAUSADA", label: "Pausar" },
+    { to: "ENCERRADA", label: "Encerrar" },
+  ],
+  PAUSADA: [
+    { to: "ATIVA", label: "Reativar" },
+    { to: "ENCERRADA", label: "Encerrar" },
+  ],
+  ENCERRADA: [],
+};
+
+// Por que a cesta não pode sair sem liberação do coordenador.
+export function basketBlockReason(status: EnrollmentStatus | undefined): string {
+  if (status === "EM_AVALIACAO") return "A inscrição no programa de cestas ainda está em avaliação.";
+  if (status === "PAUSADA") return "A inscrição no programa de cestas está pausada.";
+  return "A família não está inscrita no programa de cestas.";
+}

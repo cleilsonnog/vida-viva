@@ -65,6 +65,7 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     links: [
       { label: "Buscar família", path: "/familias" },
       { label: "Cadastro rápido", path: "/familias/nova" },
+      { label: "Programa de cestas", path: "/programa-cestas" },
     ],
   },
   ROUPAS: {
@@ -115,6 +116,7 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     links: [
       { label: "Estoque", path: "/estoque/cestas" },
       { label: "Entregar cesta", path: "/estoque/cestas/entrega" },
+      { label: "Programa (inscrições)", path: "/programa-cestas" },
       { label: "Registrar doação", path: "/estoque/cestas/doacao" },
     ],
   },
