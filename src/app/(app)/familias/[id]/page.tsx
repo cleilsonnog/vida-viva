@@ -14,6 +14,7 @@ import {
 import {
   AREA_COLORS,
   AREA_LABELS,
+  describeVariant,
   ENROLLMENT_LABELS,
   ENROLLMENT_TONES,
   FOLLOW_UP_LABELS,
@@ -25,6 +26,7 @@ import {
 import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
 import { listFamilyServices } from "@/lib/data/services";
+import { listFamilyDistributions } from "@/lib/data/stock";
 import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
 import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
 import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
@@ -162,6 +164,8 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </ul>
       </section>
 
+      <FamilyDistributions familyId={family.id} user={user} />
+
       {canSeeBasketProgram(user) && <BasketProgram familyId={family.id} user={user} />}
 
       <FamilyServices familyId={family.id} user={user} />
@@ -194,6 +198,53 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
         </section>
       )}
     </div>
+  );
+}
+
+// Entregas de roupas, kids e cestas. Todos veem o que a família levou (ajuda a não repetir);
+// o motivo de uma liberação acima do limite, só quem é da área.
+async function FamilyDistributions({ familyId, user }: { familyId: string; user: CurrentUser }) {
+  const list = await listFamilyDistributions(familyId);
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-medium">Entregas{list.length > 0 && ` (${list.length === 50 ? "últimas 50" : list.length})`}</h2>
+      {list.length === 0 ? (
+        <p className="text-sm text-stone-600">A família ainda não recebeu nenhuma entrega.</p>
+      ) : (
+        <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
+          {list.map((d) => (
+            <li key={d.id} className="space-y-1 px-4 py-3">
+              <p className="text-sm">
+                <span className="font-medium" style={{ color: AREA_COLORS[d.area] }}>
+                  {AREA_LABELS[d.area]}
+                </span>
+                {" · "}
+                {d.referenceMonth
+                  ? `Cesta de ${formatDate(d.referenceMonth).slice(3)}`
+                  : (d.personName ?? "Família toda")}
+                {d.eventName && <span className="text-stone-500"> · {d.eventName}</span>}
+                {d.overrideReason && (
+                  <>
+                    {" "}
+                    <Badge tone="amber">Liberado pelo coordenador</Badge>
+                  </>
+                )}
+              </p>
+              <p className="text-sm text-stone-800">
+                {d.lines.map((l) => `${l.quantity}× ${l.categoryName} (${describeVariant(l)})`).join(", ")}
+              </p>
+              {d.notes && <p className="text-sm text-stone-600">{d.notes}</p>}
+              {d.overrideReason && hasArea(user, d.area) && (
+                <p className="text-sm text-amber-900">Motivo da liberação: {d.overrideReason}</p>
+              )}
+              <p className="text-xs text-stone-500">
+                {d.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {d.userName}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

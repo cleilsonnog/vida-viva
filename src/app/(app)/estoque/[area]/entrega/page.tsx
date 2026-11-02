@@ -193,7 +193,7 @@ async function FamilyDelivery({
                   {d.overrideReason && (
                     <>
                       {" "}
-                      <Badge tone="amber">Liberado acima do limite</Badge>
+                      <Badge tone="amber">Liberado pelo coordenador</Badge>
                     </>
                   )}
                 </p>

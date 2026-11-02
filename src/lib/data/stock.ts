@@ -7,6 +7,7 @@ import {
   distributionRules,
   distributions,
   donationBatches,
+  events,
   families,
   items,
   people,
@@ -199,6 +200,47 @@ export async function listFamilyDeliveries(familyId: string, area: StockArea, li
     .where(and(eq(distributions.familyId, familyId), eq(distributions.area, area)))
     .orderBy(desc(distributions.createdAt))
     .limit(limit);
+}
+
+// Tudo o que a família recebeu, de todas as áreas, com os itens de cada entrega (ficha da família).
+export async function listFamilyDistributions(familyId: string, limit = 50) {
+  const list = await db
+    .select({
+      id: distributions.id,
+      area: distributions.area,
+      createdAt: distributions.createdAt,
+      referenceMonth: distributions.referenceMonth,
+      personName: people.fullName,
+      eventName: events.name,
+      userName: users.name,
+      overrideReason: distributions.overrideReason,
+      notes: distributions.notes,
+    })
+    .from(distributions)
+    .innerJoin(users, eq(users.id, distributions.userId))
+    .leftJoin(people, eq(people.id, distributions.personId))
+    .leftJoin(events, eq(events.id, distributions.eventId))
+    .where(eq(distributions.familyId, familyId))
+    .orderBy(desc(distributions.createdAt))
+    .limit(limit);
+  if (list.length === 0) return [];
+
+  const lines = await db
+    .select({
+      distributionId: distributionLines.distributionId,
+      quantity: distributionLines.quantity,
+      categoryName: categories.name,
+      gender: items.gender,
+      ageGroup: items.ageGroup,
+      size: items.size,
+    })
+    .from(distributionLines)
+    .innerJoin(items, eq(items.id, distributionLines.itemId))
+    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .where(inArray(distributionLines.distributionId, list.map((d) => d.id)))
+    .orderBy(asc(categories.name));
+
+  return list.map((d) => ({ ...d, lines: lines.filter((l) => l.distributionId === d.id) }));
 }
 
 // Doações avulsas sem destinatário: nem família, nem nome.

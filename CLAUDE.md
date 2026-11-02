@@ -124,6 +124,8 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   A entrega de cesta exige inscrição `ATIVA`; sem ela, só coordenador de CESTAS libera, com motivo (`overrideBy`/
   `overrideReason`). A doação avulsa ("Doado") atribuída depois a uma família NÃO checa inscrição — registra um fato
   já ocorrido
+- Ficha da família mostra as entregas de todas as áreas (`listFamilyDistributions` em stock.ts, últimas 50) com os
+  itens, o evento e quem entregou. Todos veem; o motivo de uma liberação só quem é da área da entrega
 - Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
   paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou
   entidade nova, inclua o rótulo lá. Também registra LOGOUT e LOGIN_FAILED (com o e-mail tentado).
@@ -140,8 +142,7 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   é cache do Turbopack — parar o servidor, `rm -rf .next` e subir de novo
 
 Próximo:
-1. Mostrar as entregas na ficha da família
-2. Deploy: Vercel + Neon (planejado). Checklist: merge na `main` e repositório no GitHub; projeto Neon na região
+1. Deploy: Vercel + Neon (planejado). Checklist: merge na `main` e repositório no GitHub; projeto Neon na região
    São Paulo (sa-east-1) com a URL "pooled"; na Vercel, funções na região `gru1` e variáveis `DATABASE_URL` e
    `SESSION_SECRET` NOVO (não reaproveitar o local); rodar `db:migrate` e `db:seed` contra a Neon (NUNCA
    `db:demo`); trocar a senha do admin no primeiro acesso; conferir o backup/restauração da Neon
