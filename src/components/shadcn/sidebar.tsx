@@ -151,6 +151,8 @@ function SidebarProvider({
   )
 }
 
+const noopSubscribe = () => () => {}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -164,6 +166,13 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  // O menu chega por streaming (Suspense) depois que o provider já leu a tela. Enquanto
+  // hidrata, desenha a versão de computador como o servidor fez (no celular o CSS a esconde).
+  const hydrated = React.useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  )
 
   if (collapsible === "none") {
     return (
@@ -180,7 +189,7 @@ function Sidebar({
     )
   }
 
-  if (isMobile) {
+  if (isMobile && hydrated) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
