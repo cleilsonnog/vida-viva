@@ -17,23 +17,45 @@ function useResetOnSuccess(state: FormState) {
   return ref;
 }
 
-export function CreateSlotForm({ action: slotAction }: { action: Action }) {
+// `names`: postos que já existem no setor, para abrir outro horário do mesmo posto sem redigitar.
+export function CreateSlotForm({ action: slotAction, names }: { action: Action; names: string[] }) {
   const [state, action, pending] = useActionState(slotAction, undefined);
   const ref = useResetOnSuccess(state);
+  const errors = state?.errors ?? {};
   return (
-    <ActionForm ref={ref} action={action} className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
-      <Field label="Novo posto" htmlFor="slot-name" errors={state?.errors?.name}>
-        <Input id="slot-name" name="name" placeholder="Ex.: Atendimento feminino, Bebê, Reposição" required />
-      </Field>
-      <Field label="Precisa de" htmlFor="slot-needed" errors={state?.errors?.needed}>
-        <Input id="slot-needed" name="needed" type="number" min={1} max={500} inputMode="numeric" required />
-      </Field>
+    <ActionForm ref={ref} action={action} className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-[1fr_7rem_7rem_6rem]">
+        <Field label="Novo posto" htmlFor="slot-name" errors={errors.name}>
+          <Input
+            id="slot-name"
+            name="name"
+            list="slot-names"
+            placeholder="Ex.: Atendimento feminino, Bebê, Reposição"
+            required
+          />
+          <datalist id="slot-names">
+            {names.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Das" htmlFor="slot-start" errors={errors.startTime}>
+          <Input id="slot-start" name="startTime" type="time" />
+        </Field>
+        <Field label="Até" htmlFor="slot-end" errors={errors.endTime}>
+          <Input id="slot-end" name="endTime" type="time" />
+        </Field>
+        <Field label="Precisa de" htmlFor="slot-needed" errors={errors.needed}>
+          <Input id="slot-needed" name="needed" type="number" min={1} max={500} inputMode="numeric" required />
+        </Field>
+      </div>
+      <p className="text-sm text-stone-500">
+        Sem horário, o posto vale o dia todo. Para turnos, crie o mesmo posto em cada horário (ex.: 13:00–14:30).
+      </p>
+      <FormMessage state={state?.ok ? undefined : state} />
       <Button type="submit" disabled={pending}>
         {pending ? "Salvando…" : "Criar posto"}
       </Button>
-      <div className="sm:col-span-3">
-        <FormMessage state={state?.ok ? undefined : state} />
-      </div>
     </ActionForm>
   );
 }
@@ -64,7 +86,8 @@ export function NeededForm({ slotId, needed }: { slotId: string; needed: number 
   );
 }
 
-type UserOption = { id: string; name: string; inArea: boolean; elsewhere: string | null };
+// `note`: onde a pessoa já está escalada no evento (avisa conflito de horário antes de escalar).
+type UserOption = { id: string; name: string; inArea: boolean; note: string | null };
 
 export function AssignForm({ slotId, users }: { slotId: string; users: UserOption[] }) {
   const [state, action, pending] = useActionState(assignVolunteer.bind(null, slotId), undefined);
@@ -76,7 +99,7 @@ export function AssignForm({ slotId, users }: { slotId: string; users: UserOptio
     setLastState(state);
     if (state?.ok) setUserId("");
   }
-  const label = (u: UserOption) => (u.elsewhere ? `${u.name} (já em ${u.elsewhere})` : u.name);
+  const label = (u: UserOption) => (u.note ? `${u.name} (${u.note})` : u.name);
   const fromArea = users.filter((u) => u.inArea);
   const others = users.filter((u) => !u.inArea);
 

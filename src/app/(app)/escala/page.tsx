@@ -5,6 +5,7 @@ import { ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
 import { AREA_COLORS, AREA_LABELS, AREAS, areaSlug } from "@/lib/constants";
 import { listSchedule, summarize } from "@/lib/data/schedule";
+import { formatTimeRange } from "@/lib/text";
 import { EventPicker, resolveEvent, StaffBar, StaffStatus } from "./shared";
 
 export const metadata: Metadata = { title: "Escala de voluntários" };
@@ -55,7 +56,14 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
             </>
           )}
         </p>
-        <EventPicker events={events} current={event.id} />
+        <div className="flex flex-wrap gap-2">
+          <EventPicker events={events} current={event.id} />
+          {slots.length > 0 && (
+            <ButtonLink href={`/imprimir/escala?evento=${event.id}`} variant="secondary">
+              Imprimir escala
+            </ButtonLink>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -81,7 +89,10 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
                   {mine.map((s) => (
                     <li key={s.id} className="space-y-1">
                       <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span>{s.name}</span>
+                        <span>
+                          {s.name}
+                          {s.startTime && <span className="text-stone-500"> · {formatTimeRange(s.startTime, s.endTime)}</span>}
+                        </span>
                         <span className={s.people.length < s.needed ? "text-amber-800" : "text-stone-600"}>
                           {s.people.length} / {s.needed}
                         </span>

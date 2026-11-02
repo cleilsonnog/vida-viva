@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { events, userAreas, users, volunteerAssignments, volunteerSlots } from "@/db/schema";
 import type { Area } from "../constants";
@@ -14,11 +14,13 @@ export async function listSchedule(eventId: string, areas: Area[]) {
       id: volunteerSlots.id,
       area: volunteerSlots.area,
       name: volunteerSlots.name,
+      startTime: volunteerSlots.startTime,
+      endTime: volunteerSlots.endTime,
       needed: volunteerSlots.needed,
     })
     .from(volunteerSlots)
     .where(and(eq(volunteerSlots.eventId, eventId), inArray(volunteerSlots.area, areas)))
-    .orderBy(asc(volunteerSlots.area), asc(volunteerSlots.name));
+    .orderBy(asc(volunteerSlots.area), asc(volunteerSlots.name), sql`${volunteerSlots.startTime} asc nulls first`);
   if (slots.length === 0) return [];
 
   const people = await db
@@ -47,6 +49,31 @@ export async function listSchedule(eventId: string, areas: Area[]) {
       .filter((p) => p.slotId === s.id)
       .map((p) => ({ id: p.id, userId: p.userId, name: p.name ?? p.freeName ?? "", phone: p.phone })),
   }));
+}
+
+// Onde o voluntário está escalado no evento, em ordem de horário (painel dele).
+export async function listMySchedule(userId: string, eventId: string) {
+  return db
+    .select({
+      id: volunteerAssignments.id,
+      area: volunteerSlots.area,
+      name: volunteerSlots.name,
+      startTime: volunteerSlots.startTime,
+      endTime: volunteerSlots.endTime,
+    })
+    .from(volunteerAssignments)
+    .innerJoin(volunteerSlots, eq(volunteerSlots.id, volunteerAssignments.slotId))
+    .where(and(eq(volunteerAssignments.userId, userId), eq(volunteerSlots.eventId, eventId)))
+    .orderBy(sql`${volunteerSlots.startTime} asc nulls first`, asc(volunteerSlots.name));
+}
+
+// Dois turnos ao mesmo tempo? Posto sem horário (dia todo) bate com qualquer outro.
+export function overlaps(
+  a: { startTime: string | null; endTime: string | null },
+  b: { startTime: string | null; endTime: string | null },
+) {
+  if (!a.startTime || !a.endTime || !b.startTime || !b.endTime) return true;
+  return a.startTime < b.endTime && b.startTime < a.endTime;
 }
 
 // Voluntários com login que podem ser escalados, com as áreas de cada um (para sugerir os do setor).

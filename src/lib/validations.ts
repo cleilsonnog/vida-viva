@@ -270,10 +270,26 @@ const needed = z.coerce
   .min(1, "Mínimo 1")
   .max(500, "Quantidade muito alta");
 
-export const slotSchema = z.object({
-  name: z.string().trim().min(2, "Dê um nome ao posto").max(80, "Nome muito longo"),
-  needed,
-});
+const optionalTime = z
+  .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido"), z.literal("")])
+  .nullish()
+  .transform((v) => v || null);
+
+// Horário é opcional (sem ele, o posto vale o dia todo), mas início e fim vêm juntos.
+export const slotSchema = z
+  .object({
+    name: z.string().trim().min(2, "Dê um nome ao posto").max(80, "Nome muito longo"),
+    startTime: optionalTime,
+    endTime: optionalTime,
+    needed,
+  })
+  .superRefine((v, ctx) => {
+    if (v.startTime && !v.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Informe o fim" });
+    if (!v.startTime && v.endTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "Informe o início" });
+    if (v.startTime && v.endTime && v.endTime <= v.startTime) {
+      ctx.addIssue({ code: "custom", path: ["endTime"], message: "O fim precisa ser depois do início" });
+    }
+  });
 
 export const slotNeededSchema = z.object({ needed });
 

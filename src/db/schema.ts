@@ -11,6 +11,7 @@ import {
   primaryKey,
   serial,
   text,
+  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -424,7 +425,8 @@ export const services = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Escala de voluntários: postos por setor em cada evento, com quantos são necessários
+// Escala de voluntários: postos por setor em cada evento, com quantos são necessários.
+// O posto pode ter horário (turno); sem horário, vale o dia todo
 // ---------------------------------------------------------------------------
 
 export const volunteerSlots = pgTable(
@@ -436,12 +438,21 @@ export const volunteerSlots = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     area: areaEnum("area").notNull(),
     name: text("name").notNull(),
+    startTime: time("start_time"),
+    endTime: time("end_time"),
     needed: integer("needed").notNull(),
     ...timestamps,
   },
   (t) => [
-    uniqueIndex("volunteer_slots_event_area_name_idx").on(t.eventId, t.area, t.name),
+    // O mesmo posto pode se repetir em horários diferentes; "dia todo" (null) conta como um horário.
+    unique("volunteer_slots_event_area_name_start_key")
+      .on(t.eventId, t.area, t.name, t.startTime)
+      .nullsNotDistinct(),
     check("volunteer_slots_needed_positive", sql`${t.needed} > 0`),
+    check(
+      "volunteer_slots_time_range",
+      sql`(${t.startTime} is null and ${t.endTime} is null) or (${t.startTime} is not null and ${t.endTime} > ${t.startTime})`,
+    ),
   ],
 );
 

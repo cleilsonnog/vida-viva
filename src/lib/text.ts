@@ -62,3 +62,9 @@ export function ageFrom(birthDate: string | null | undefined, today = new Date()
 export function todayIso(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
+
+// Turno da escala: "13:00–14:30"; sem horário, o posto vale o dia todo.
+export function formatTimeRange(start: string | null, end: string | null): string {
+  if (!start || !end) return "Dia todo";
+  return `${start.slice(0, 5)}–${end.slice(0, 5)}`;
+}

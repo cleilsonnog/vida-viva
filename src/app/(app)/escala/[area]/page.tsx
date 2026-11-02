@@ -4,8 +4,15 @@ import { Suspense } from "react";
 import { Badge, Button, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { isCoordinator, requireArea } from "@/lib/auth";
 import { AREA_LABELS, AREAS, parseArea } from "@/lib/constants";
-import { findEventToCopy, listAssignableUsers, listSchedule, summarize } from "@/lib/data/schedule";
-import { formatDate, formatPhone } from "@/lib/text";
+import {
+  findEventToCopy,
+  listAssignableUsers,
+  listSchedule,
+  overlaps,
+  summarize,
+  type ScheduleSlot,
+} from "@/lib/data/schedule";
+import { formatDate, formatPhone, formatTimeRange } from "@/lib/text";
 import { copySlots, createSlot } from "../actions";
 import { AssignForm, CreateSlotForm, DeleteSlotButton, NeededForm, RemoveAssignmentButton } from "../schedule-forms";
 import { EventPicker, resolveEvent, StaffBar, StaffStatus } from "../shared";
@@ -58,13 +65,22 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
   ]);
   const slots = all.filter((s) => s.area === area);
   const sum = summarize(slots);
-  const postsOf = new Map<string, string[]>();
+  // Onde cada voluntário com login já está; no mesmo horário é conflito, em outro é só informação.
+  const postsOf = new Map<string, ScheduleSlot[]>();
   for (const s of all) {
     for (const p of s.people) {
-      const label = s.area === area ? s.name : `${s.name} · ${AREA_LABELS[s.area]}`;
-      if (p.userId) postsOf.set(p.userId, [...(postsOf.get(p.userId) ?? []), label]);
+      if (p.userId) postsOf.set(p.userId, [...(postsOf.get(p.userId) ?? []), s]);
     }
   }
+  const label = (o: ScheduleSlot) =>
+    `${o.name}${o.startTime ? ` ${formatTimeRange(o.startTime, o.endTime)}` : ""}${o.area === area ? "" : ` · ${AREA_LABELS[o.area]}`}`;
+  const otherPosts = (userId: string, slot: ScheduleSlot) => {
+    const others = (postsOf.get(userId) ?? []).filter((o) => o.id !== slot.id);
+    return {
+      conflicts: others.filter((o) => overlaps(o, slot)).map(label),
+      free: others.filter((o) => !overlaps(o, slot)).map(label),
+    };
+  };
 
   return (
     <div className="space-y-6">
@@ -79,13 +95,20 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
             "Nenhum posto definido para este evento."
           )}
         </p>
-        <EventPicker events={events} current={event.id} />
+        <div className="flex flex-wrap gap-2">
+          <EventPicker events={events} current={event.id} />
+          {slots.length > 0 && (
+            <ButtonLink href={`/imprimir/escala?evento=${event.id}&area=${slug}`} variant="secondary">
+              Imprimir escala
+            </ButtonLink>
+          )}
+        </div>
       </div>
 
       {canEdit && slots.length === 0 && copyFrom && (
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-stone-700">
-            Começar com os postos e quantidades de <strong>{copyFrom.name}</strong> ({formatDate(copyFrom.date)})? As
+            Começar com os postos, horários e quantidades de <strong>{copyFrom.name}</strong> ({formatDate(copyFrom.date)})? As
             pessoas não são copiadas.
           </p>
           <form action={copySlots.bind(null, event.id, area, copyFrom.id)}>
@@ -100,7 +123,9 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
           <Card key={s.id} className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
-                <h2 className="text-lg font-medium">{s.name}</h2>
+                <h2 className="text-lg font-medium">
+                  {s.name} <span className="font-normal text-stone-600">· {formatTimeRange(s.startTime, s.endTime)}</span>
+                </h2>
                 <p className="flex items-center gap-2 text-sm text-stone-600">
                   {s.people.length} de {s.needed} <StaffStatus needed={s.needed} have={s.people.length} />
                 </p>
@@ -108,7 +133,7 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-3">
                   <NeededForm key={s.needed} slotId={s.id} needed={s.needed} />
-                  <DeleteSlotButton slotId={s.id} name={s.name} people={s.people.length} />
+                  <DeleteSlotButton slotId={s.id} name={label(s)} people={s.people.length} />
                 </div>
               )}
             </div>
@@ -119,16 +144,26 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
             ) : (
               <ul className="divide-y divide-stone-100">
                 {s.people.map((p) => {
-                  const other = p.userId ? (postsOf.get(p.userId) ?? []).filter((n) => n !== s.name) : [];
+                  const { conflicts, free } = p.userId ? otherPosts(p.userId, s) : { conflicts: [], free: [] };
                   return (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <div>
                         <p className="font-medium">
                           {p.name} {!p.userId && <Badge>sem login</Badge>}
+                          {conflicts.length > 0 && (
+                            <>
+                              {" "}
+                              <Badge tone="amber">Mesmo horário em outro posto</Badge>
+                            </>
+                          )}
                         </p>
-                        {(p.phone || other.length > 0) && (
+                        {(p.phone || conflicts.length > 0 || free.length > 0) && (
                           <p className="text-sm text-stone-600">
-                            {[p.phone && formatPhone(p.phone), other.length > 0 && `também em: ${other.join(", ")}`]
+                            {[
+                              p.phone && formatPhone(p.phone),
+                              conflicts.length > 0 && `ao mesmo tempo em: ${conflicts.join(", ")}`,
+                              free.length > 0 && `também em: ${free.join(", ")}`,
+                            ]
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
@@ -146,12 +181,19 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
                 slotId={s.id}
                 users={users
                   .filter((u) => !taken.has(u.id))
-                  .map((u) => ({
-                    id: u.id,
-                    name: u.name,
-                    inArea: u.areas.includes(area),
-                    elsewhere: postsOf.get(u.id)?.join(", ") ?? null,
-                  }))}
+                  .map((u) => {
+                    const { conflicts, free } = otherPosts(u.id, s);
+                    return {
+                      id: u.id,
+                      name: u.name,
+                      inArea: u.areas.includes(area),
+                      note: conflicts.length
+                        ? `mesmo horário em ${conflicts.join(", ")}`
+                        : free.length
+                          ? `também em ${free.join(", ")}`
+                          : null,
+                    };
+                  })}
               />
             )}
           </Card>
@@ -160,7 +202,7 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
 
       {canEdit && (
         <Card>
-          <CreateSlotForm action={createSlot.bind(null, event.id, area)} />
+          <CreateSlotForm action={createSlot.bind(null, event.id, area)} names={[...new Set(slots.map((s) => s.name))]} />
         </Card>
       )}
     </div>

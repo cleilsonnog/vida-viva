@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import type { Area } from "@/lib/constants";
 import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
+import { formatTimeRange } from "@/lib/text";
 import {
   assignmentSchema,
   fieldErrors,
@@ -19,16 +20,21 @@ import {
 
 const refresh = () => revalidatePath("/escala", "layout");
 
+function slotLabel(s: { name: string; startTime: string | null; endTime: string | null }) {
+  return s.startTime ? `${s.name} (${formatTimeRange(s.startTime, s.endTime)})` : s.name;
+}
+
 // O posto diz a área; só o coordenador dela (ou o admin) mexe.
 async function requireSlotCoordinator(slotId: string) {
   const user = await requireUser();
   const slot = await db.query.volunteerSlots.findFirst({
     where: eq(volunteerSlots.id, slotId),
-    columns: { id: true, area: true, eventId: true, name: true },
+    columns: { id: true, area: true, eventId: true, name: true, startTime: true, endTime: true },
   });
   if (!slot) return null;
   if (!isCoordinator(user, slot.area)) redirect("/sem-acesso");
-  return { user, slot };
+  // Nome com o turno, para a auditoria: "Bebê (13:00–14:30)".
+  return { user, slot: { ...slot, label: slotLabel(slot) } };
 }
 
 export async function createSlot(eventId: string, area: Area, _state: FormState, formData: FormData): Promise<FormState> {
@@ -48,8 +54,8 @@ export async function createSlot(eventId: string, area: Area, _state: FormState,
       );
     });
   } catch (error) {
-    if (isUniqueViolation(error, "volunteer_slots_event_area_name_idx")) {
-      return { errors: { name: ["Já existe um posto com esse nome neste setor"] } };
+    if (isUniqueViolation(error, "volunteer_slots_event_area_name_start_key")) {
+      return { errors: { name: ["Já existe este posto neste horário"] } };
     }
     if (isForeignKeyViolation(error)) return { message: "Evento não encontrado." };
     throw error;
@@ -72,7 +78,7 @@ export async function setSlotNeeded(slotId: string, _state: FormState, formData:
         action: "UPDATE",
         entity: "volunteer_slot",
         entityId: slotId,
-        details: { area: ctx.slot.area, name: ctx.slot.name, needed: parsed.data.needed },
+        details: { area: ctx.slot.area, name: ctx.slot.label, needed: parsed.data.needed },
       },
       tx,
     );
@@ -92,7 +98,7 @@ export async function deleteSlot(slotId: string): Promise<FormState> {
         action: "DELETE",
         entity: "volunteer_slot",
         entityId: slotId,
-        details: { area: ctx.slot.area, name: ctx.slot.name },
+        details: { area: ctx.slot.area, name: ctx.slot.label },
       },
       tx,
     );
@@ -136,7 +142,7 @@ export async function assignVolunteer(slotId: string, _state: FormState, formDat
           action: "CREATE",
           entity: "volunteer_assignment",
           entityId: created.id,
-          details: { area: ctx.slot.area, slot: ctx.slot.name, userId: input.userId },
+          details: { area: ctx.slot.area, slot: ctx.slot.label, userId: input.userId },
         },
         tx,
       );
@@ -154,7 +160,13 @@ export async function assignVolunteer(slotId: string, _state: FormState, formDat
 export async function removeAssignment(assignmentId: string): Promise<FormState> {
   const user = await requireUser();
   const [row] = await db
-    .select({ id: volunteerAssignments.id, area: volunteerSlots.area, slot: volunteerSlots.name })
+    .select({
+      id: volunteerAssignments.id,
+      area: volunteerSlots.area,
+      name: volunteerSlots.name,
+      startTime: volunteerSlots.startTime,
+      endTime: volunteerSlots.endTime,
+    })
     .from(volunteerAssignments)
     .innerJoin(volunteerSlots, eq(volunteerSlots.id, volunteerAssignments.slotId))
     .where(eq(volunteerAssignments.id, assignmentId));
@@ -169,7 +181,7 @@ export async function removeAssignment(assignmentId: string): Promise<FormState>
         action: "DELETE",
         entity: "volunteer_assignment",
         entityId: assignmentId,
-        details: { area: row.area, slot: row.slot },
+        details: { area: row.area, slot: slotLabel(row) },
       },
       tx,
     );
@@ -178,7 +190,7 @@ export async function removeAssignment(assignmentId: string): Promise<FormState>
   return { ok: true };
 }
 
-// Começa a escala do evento a partir de outro: copia postos e quantidades, sem as pessoas.
+// Começa a escala do evento a partir de outro: copia postos, horários e quantidades, sem as pessoas.
 export async function copySlots(eventId: string, area: Area, fromEventId: string) {
   const user = await requireArea(area, { coordinator: true });
   await db.transaction(async (tx) => {
@@ -188,7 +200,12 @@ export async function copySlots(eventId: string, area: Area, fromEventId: string
       .where(and(eq(volunteerSlots.eventId, eventId), eq(volunteerSlots.area, area)));
     if (existing.n > 0) return;
     const source = await tx
-      .select({ name: volunteerSlots.name, needed: volunteerSlots.needed })
+      .select({
+        name: volunteerSlots.name,
+        startTime: volunteerSlots.startTime,
+        endTime: volunteerSlots.endTime,
+        needed: volunteerSlots.needed,
+      })
       .from(volunteerSlots)
       .where(and(eq(volunteerSlots.eventId, fromEventId), eq(volunteerSlots.area, area)));
     if (source.length === 0) return;

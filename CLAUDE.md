@@ -132,6 +132,11 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   monta (criar/excluir posto, mudar o necessário, escalar/tirar, copiar postos de outro evento sem as pessoas);
   quem é da área só vê. Falta = soma posto a posto (sobra num posto não cobre outro). Avisa quem já está em
   outro posto no mesmo evento. Painel mostra "Escala: faltam N" nas áreas que o usuário coordena.
+  Turnos (migration 0006): o posto tem horário opcional (`start_time`/`end_time`; sem horário = dia todo) e o mesmo
+  posto se repete em horários diferentes (único por evento+área+nome+início). Conflito = turnos que se sobrepõem
+  (`overlaps`; dia todo bate com tudo) — só avisa, não bloqueia. "Sua escala" no painel de cada voluntário
+  (turno atual com selo "Agora"). Impressão em `/imprimir/escala?evento=&area=` (fora do layout com menu; um
+  setor por folha, vagas abertas viram linhas para escrever à mão; telefones só com `telefones=1` e só para coordenador)
   Dados em [src/lib/data/schedule.ts](src/lib/data/schedule.ts). Telefone de quem não tem conta não vai para a auditoria
 - Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
   paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou

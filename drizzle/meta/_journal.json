@@ -43,6 +43,13 @@
       "when": 1793626852724,
       "tag": "0005_escala_voluntarios",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793627839427,
+      "tag": "0006_escala_horarios",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import {
   ArrowDownToLine,
+  CalendarCheck,
   HandHeart,
   PackageCheck,
   ShoppingBasket,
@@ -26,9 +27,9 @@ import {
   getWeeklyFlow,
 } from "@/lib/data/dashboard";
 import { getActiveEvent } from "@/lib/data/events";
-import { listSchedule, summarize } from "@/lib/data/schedule";
+import { listMySchedule, listSchedule, summarize } from "@/lib/data/schedule";
 import { countPendingDonations, getLowStock } from "@/lib/data/stock";
-import { formatDate } from "@/lib/text";
+import { formatDate, formatTimeRange, todayIso } from "@/lib/text";
 
 export default function HomePage() {
   return (
@@ -72,6 +73,8 @@ async function Home() {
         <AutoRefresh />
       </div>
 
+      {event && <MySchedule userId={user.id} event={event} />}
+
       <Tiles areas={myStockAreas} eventId={event?.id ?? null} />
 
       {chartAreas.length > 0 ? (
@@ -87,6 +90,48 @@ async function Home() {
         <Attention user={user} areas={myStockAreas} />
       )}
     </div>
+  );
+}
+
+// Onde o voluntário está escalado no evento ativo. No dia, destaca o turno de agora.
+async function MySchedule({ userId, event }: { userId: string; event: { id: string; name: string; date: string } }) {
+  const shifts = await listMySchedule(userId, event.id);
+  if (shifts.length === 0) return null;
+  const isToday = event.date === todayIso();
+  const now = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  return (
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="flex items-center gap-2">
+          <CalendarCheck className="size-4 text-brand-700" /> Sua escala {isToday ? "hoje" : `em ${formatDate(event.date)}`}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="px-4">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {shifts.map((s) => {
+            const current =
+              isToday && (!s.startTime || (s.startTime.slice(0, 5) <= now && now < s.endTime!.slice(0, 5)));
+            return (
+              <li
+                key={s.id}
+                className={`rounded-lg border px-3 py-2 ${current ? "border-brand-600 bg-brand-50" : "bg-muted/40"}`}
+              >
+                <p className="flex items-center justify-between gap-2 text-sm font-semibold tabular-nums">
+                  {formatTimeRange(s.startTime, s.endTime)}
+                  {current && s.startTime && (
+                    <span className="rounded-full bg-brand-700 px-2 py-0.5 text-xs font-medium text-white">Agora</span>
+                  )}
+                </p>
+                <p className="text-sm">{s.name}</p>
+                <p className="text-xs font-medium" style={{ color: AREA_COLORS[s.area] }}>
+                  {AREA_LABELS[s.area]}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 
