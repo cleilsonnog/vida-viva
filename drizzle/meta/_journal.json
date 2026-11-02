@@ -57,6 +57,13 @@
       "when": 1793629182491,
       "tag": "0007_sessao_e_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793631619847,
+      "tag": "0008_horario_por_pessoa",
+      "breakpoints": true
     }
   ]
 }

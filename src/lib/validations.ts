@@ -62,6 +62,20 @@ const checkbox = z
   .nullish()
   .transform((v) => v === "on" || v === "true");
 
+const optionalTime = z
+  .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido"), z.literal("")])
+  .nullish()
+  .transform((v) => v || null);
+
+// Horário opcional, mas início e fim vêm juntos e o fim é depois do início.
+function checkTimeRange(v: { startTime: string | null; endTime: string | null }, ctx: z.RefinementCtx) {
+  if (v.startTime && !v.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Informe até que horas" });
+  if (!v.startTime && v.endTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "Informe a partir de que horas" });
+  if (v.startTime && v.endTime && v.endTime <= v.startTime) {
+    ctx.addIssue({ code: "custom", path: ["endTime"], message: "O fim precisa ser depois do início" });
+  }
+}
+
 export const loginSchema = z.object({
   email: z.email("E-mail inválido").trim().toLowerCase(),
   password: z.string().min(1, "Informe a senha").max(200, "Senha muito longa"),
@@ -146,11 +160,19 @@ export const passwordChangeSchema = z
   .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "As senhas não conferem" })
   .refine((v) => !v.current || v.current !== v.next, { path: ["next"], message: "Use uma senha diferente da atual" });
 
-export const eventSchema = z.object({
-  name: z.string().trim().min(3, "Nome muito curto").max(120),
-  date: z.iso.date("Data inválida"),
-  notes: optionalText(1000),
-});
+export const eventSchema = z
+  .object({
+    name: z.string().trim().min(3, "Nome muito curto").max(120),
+    date: z.iso.date("Data inválida"),
+    startTime: optionalTime,
+    endTime: optionalTime,
+    notes: optionalText(1000),
+  })
+  .superRefine(checkTimeRange);
+
+export const eventHoursSchema = z
+  .object({ startTime: optionalTime, endTime: optionalTime })
+  .superRefine(checkTimeRange);
 
 export const minStockSchema = z.object({
   minStock: z
@@ -270,40 +292,28 @@ const needed = z.coerce
   .min(1, "Mínimo 1")
   .max(500, "Quantidade muito alta");
 
-const optionalTime = z
-  .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido"), z.literal("")])
-  .nullish()
-  .transform((v) => v || null);
-
-// Horário é opcional (sem ele, o posto vale o dia todo), mas início e fim vêm juntos.
-export const slotSchema = z
-  .object({
-    name: z.string().trim().min(2, "Dê um nome ao posto").max(80, "Nome muito longo"),
-    startTime: optionalTime,
-    endTime: optionalTime,
-    needed,
-  })
-  .superRefine((v, ctx) => {
-    if (v.startTime && !v.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Informe o fim" });
-    if (!v.startTime && v.endTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "Informe o início" });
-    if (v.startTime && v.endTime && v.endTime <= v.startTime) {
-      ctx.addIssue({ code: "custom", path: ["endTime"], message: "O fim precisa ser depois do início" });
-    }
-  });
+export const slotSchema = z.object({
+  name: z.string().trim().min(2, "Dê um nome ao posto").max(80, "Nome muito longo"),
+  needed,
+});
 
 export const slotNeededSchema = z.object({ needed });
 
 // Escala alguém com login (userId) ou só pelo nome, para quem vem ajudar sem conta.
+// Sem horário, a pessoa fica no posto o dia todo.
 export const assignmentSchema = z
   .object({
     userId: z.union([z.uuid(), z.literal("")]).nullish().transform((v) => v || null),
     name: optionalText(120),
     phone,
+    startTime: optionalTime,
+    endTime: optionalTime,
   })
   .refine((v) => v.userId || (v.name && v.name.length >= 3), {
     path: ["name"],
     message: "Escolha um voluntário ou escreva o nome",
-  });
+  })
+  .superRefine(checkTimeRange);
 
 export const searchSchema = z.object({
   q: z.string().trim().max(100).catch(""),

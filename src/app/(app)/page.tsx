@@ -27,7 +27,7 @@ import {
   getWeeklyFlow,
 } from "@/lib/data/dashboard";
 import { getActiveEvent } from "@/lib/data/events";
-import { listMySchedule, listSchedule, summarize } from "@/lib/data/schedule";
+import { eventWindow, listMySchedule, listSchedule, summarize } from "@/lib/data/schedule";
 import { countPendingDonations, getLowStock } from "@/lib/data/stock";
 import { formatDate, formatTimeRange, todayIso } from "@/lib/text";
 
@@ -302,7 +302,7 @@ async function Attention({ user, areas }: { user: CurrentUser; areas: StockArea[
   if (event && coordinated.length > 0) {
     const slots = await listSchedule(event.id, coordinated);
     for (const area of coordinated) {
-      const { missing } = summarize(slots.filter((s) => s.area === area));
+      const { missing } = summarize(slots.filter((s) => s.area === area), eventWindow(event));
       if (missing) {
         items.push({
           href: `/escala/${areaSlug(area)}?evento=${event.id}`,

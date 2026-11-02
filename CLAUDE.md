@@ -134,12 +134,16 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   monta (criar/excluir posto, mudar o necessário, escalar/tirar, copiar postos de outro evento sem as pessoas);
   quem é da área só vê. Falta = soma posto a posto (sobra num posto não cobre outro). Avisa quem já está em
   outro posto no mesmo evento. Painel mostra "Escala: faltam N" nas áreas que o usuário coordena.
-  Turnos (migration 0006): o posto tem horário opcional (`start_time`/`end_time`; sem horário = dia todo) e o mesmo
-  posto se repete em horários diferentes (único por evento+área+nome+início). Conflito = turnos que se sobrepõem
-  (`overlaps`; dia todo bate com tudo) — só avisa, não bloqueia. "Sua escala" no painel de cada voluntário
-  (turno atual com selo "Agora"). Impressão em `/imprimir/escala?evento=&area=` (fora do layout com menu; um
-  setor por folha, vagas abertas viram linhas para escrever à mão; telefones só com `telefones=1` e só para coordenador)
-  Dados em [src/lib/data/schedule.ts](src/lib/data/schedule.ts). Telefone de quem não tem conta não vai para a auditoria
+  Horários (migrations 0006 e 0008): um card por posto; o `needed` é quantas pessoas o posto precisa AO MESMO
+  TEMPO, e o horário é de cada pessoa escalada (`volunteer_assignments.start_time/end_time`; sem horário = dia
+  todo). `coverage()` calcula quantas pessoas há em cada faixa do dia; a falta do posto é a do horário mais vazio.
+  O evento tem horário da ação opcional (`events.start_time/end_time`, editável em /eventos) que fecha as pontas
+  do dia (sem ele, só se veem faixas entre turnos escalados). Limitação: com horário da ação, todo posto é
+  cobrado do começo ao fim — posto que só funciona parte do dia deve ter as pessoas "dia todo" ou ficar fora.
+  A mesma pessoa pode voltar ao posto em outro horário; horários que se cruzam no mesmo posto são barrados, em
+  postos diferentes só aparece o aviso. "Sua escala" no painel (turno atual com selo "Agora"). Impressão em
+  `/imprimir/escala?evento=&area=` (fora do layout com menu; um setor por folha, por posto: horário | nome, com
+  linhas "__:__ às __:__" para as vagas; telefones só com `telefones=1` e só para coordenador)
 - Segurança (migration 0007):
   - Sessão com versão: `users.session_version` vai no JWT (`v`) e `getCurrentUser` compara. Trocar senha (mantém
     a sessão atual), reset pelo admin, desativar e "Sair de todos os aparelhos" sobem a versão e derrubam os

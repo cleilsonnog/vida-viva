@@ -7,7 +7,7 @@ import { events } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireAdmin } from "@/lib/auth";
 import { formToObject } from "@/lib/forms";
-import { eventSchema, fieldErrors, type FormState } from "@/lib/validations";
+import { eventHoursSchema, eventSchema, fieldErrors, type FormState } from "@/lib/validations";
 
 export async function createEvent(_state: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireAdmin();
@@ -23,6 +23,19 @@ export async function createEvent(_state: FormState, formData: FormData): Promis
 }
 
 // Só um evento fica ativo: é nele que caem cadastros e entregas do dia.
+// Horário da ação: a escala usa para mostrar horários sem ninguém no começo e no fim do dia.
+export async function setEventHours(eventId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const parsed = eventHoursSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  await db.transaction(async (tx) => {
+    await tx.update(events).set(parsed.data).where(eq(events.id, eventId));
+    await audit({ userId: admin.id, action: "UPDATE", entity: "event", entityId: eventId, details: parsed.data }, tx);
+  });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Salvo." };
+}
+
 export async function activateEvent(eventId: string) {
   const admin = await requireAdmin();
   await db.transaction(async (tx) => {

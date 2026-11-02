@@ -17,45 +17,24 @@ function useResetOnSuccess(state: FormState) {
   return ref;
 }
 
-// `names`: postos que já existem no setor, para abrir outro horário do mesmo posto sem redigitar.
-export function CreateSlotForm({ action: slotAction, names }: { action: Action; names: string[] }) {
+export function CreateSlotForm({ action: slotAction }: { action: Action }) {
   const [state, action, pending] = useActionState(slotAction, undefined);
   const ref = useResetOnSuccess(state);
   const errors = state?.errors ?? {};
   return (
     <ActionForm ref={ref} action={action} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-[1fr_7rem_7rem_6rem]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
         <Field label="Novo posto" htmlFor="slot-name" errors={errors.name}>
-          <Input
-            id="slot-name"
-            name="name"
-            list="slot-names"
-            placeholder="Ex.: Atendimento feminino, Bebê, Reposição"
-            required
-          />
-          <datalist id="slot-names">
-            {names.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          <Input id="slot-name" name="name" placeholder="Ex.: Atendimento feminino, Bebê, Reposição" required />
         </Field>
-        <Field label="Das" htmlFor="slot-start" errors={errors.startTime}>
-          <Input id="slot-start" name="startTime" type="time" />
-        </Field>
-        <Field label="Até" htmlFor="slot-end" errors={errors.endTime}>
-          <Input id="slot-end" name="endTime" type="time" />
-        </Field>
-        <Field label="Precisa de" htmlFor="slot-needed" errors={errors.needed}>
+        <Field label="Pessoas ao mesmo tempo" htmlFor="slot-needed" errors={errors.needed}>
           <Input id="slot-needed" name="needed" type="number" min={1} max={500} inputMode="numeric" required />
         </Field>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Salvando…" : "Criar posto"}
+        </Button>
       </div>
-      <p className="text-sm text-stone-500">
-        Sem horário, o posto vale o dia todo. Para turnos, crie o mesmo posto em cada horário (ex.: 13:00–14:30).
-      </p>
       <FormMessage state={state?.ok ? undefined : state} />
-      <Button type="submit" disabled={pending}>
-        {pending ? "Salvando…" : "Criar posto"}
-      </Button>
     </ActionForm>
   );
 }
@@ -65,7 +44,7 @@ export function NeededForm({ slotId, needed }: { slotId: string; needed: number 
   return (
     <ActionForm action={action} className="flex items-center gap-2">
       <label htmlFor={`needed-${slotId}`} className="text-sm text-stone-600">
-        Precisa de
+        Por vez
       </label>
       <Input
         id={`needed-${slotId}`}
@@ -134,6 +113,15 @@ export function AssignForm({ slotId, users }: { slotId: string; users: UserOptio
           )}
         </select>
       </Field>
+      <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+        <Field label="Das" htmlFor={`start-${slotId}`} errors={state?.errors?.startTime}>
+          <Input id={`start-${slotId}`} name="startTime" type="time" />
+        </Field>
+        <Field label="Até" htmlFor={`end-${slotId}`} errors={state?.errors?.endTime}>
+          <Input id={`end-${slotId}`} name="endTime" type="time" />
+        </Field>
+      </div>
+      <p className="-mt-1 text-sm text-stone-500">Sem horário, a pessoa fica no posto o dia todo.</p>
       {!userId && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Ou nome de quem vem ajudar" htmlFor={`name-${slotId}`} errors={state?.errors?.name}>

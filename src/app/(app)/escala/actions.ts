@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import type { Area } from "@/lib/constants";
 import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
+import { overlaps } from "@/lib/data/schedule";
 import { formatTimeRange } from "@/lib/text";
 import {
   assignmentSchema,
@@ -20,8 +21,9 @@ import {
 
 const refresh = () => revalidatePath("/escala", "layout");
 
-function slotLabel(s: { name: string; startTime: string | null; endTime: string | null }) {
-  return s.startTime ? `${s.name} (${formatTimeRange(s.startTime, s.endTime)})` : s.name;
+// Posto com o horário da pessoa, para a auditoria: "Bebê (13:00–14:30)".
+function shiftLabel(slot: string, s: { startTime: string | null; endTime: string | null }) {
+  return `${slot} (${formatTimeRange(s.startTime, s.endTime)})`;
 }
 
 // O posto diz a área; só o coordenador dela (ou o admin) mexe.
@@ -29,12 +31,11 @@ async function requireSlotCoordinator(slotId: string) {
   const user = await requireUser();
   const slot = await db.query.volunteerSlots.findFirst({
     where: eq(volunteerSlots.id, slotId),
-    columns: { id: true, area: true, eventId: true, name: true, startTime: true, endTime: true },
+    columns: { id: true, area: true, eventId: true, name: true },
   });
   if (!slot) return null;
   if (!isCoordinator(user, slot.area)) redirect("/sem-acesso");
-  // Nome com o turno, para a auditoria: "Bebê (13:00–14:30)".
-  return { user, slot: { ...slot, label: slotLabel(slot) } };
+  return { user, slot };
 }
 
 export async function createSlot(eventId: string, area: Area, _state: FormState, formData: FormData): Promise<FormState> {
@@ -54,8 +55,8 @@ export async function createSlot(eventId: string, area: Area, _state: FormState,
       );
     });
   } catch (error) {
-    if (isUniqueViolation(error, "volunteer_slots_event_area_name_start_key")) {
-      return { errors: { name: ["Já existe este posto neste horário"] } };
+    if (isUniqueViolation(error, "volunteer_slots_event_area_name_idx")) {
+      return { errors: { name: ["Já existe um posto com esse nome neste setor"] } };
     }
     if (isForeignKeyViolation(error)) return { message: "Evento não encontrado." };
     throw error;
@@ -78,7 +79,7 @@ export async function setSlotNeeded(slotId: string, _state: FormState, formData:
         action: "UPDATE",
         entity: "volunteer_slot",
         entityId: slotId,
-        details: { area: ctx.slot.area, name: ctx.slot.label, needed: parsed.data.needed },
+        details: { area: ctx.slot.area, name: ctx.slot.name, needed: parsed.data.needed },
       },
       tx,
     );
@@ -98,7 +99,7 @@ export async function deleteSlot(slotId: string): Promise<FormState> {
         action: "DELETE",
         entity: "volunteer_slot",
         entityId: slotId,
-        details: { area: ctx.slot.area, name: ctx.slot.label },
+        details: { area: ctx.slot.area, name: ctx.slot.name },
       },
       tx,
     );
@@ -122,37 +123,47 @@ export async function assignVolunteer(slotId: string, _state: FormState, formDat
     if (!target) return { errors: { userId: ["Voluntário não encontrado"] } };
   }
 
-  try {
-    await db.transaction(async (tx) => {
-      const [created] = await tx
-        .insert(volunteerAssignments)
-        .values({
-          slotId,
-          userId: input.userId,
-          // Com login, o nome e o telefone vêm da conta.
-          name: input.userId ? null : input.name,
-          phone: input.userId ? null : input.phone,
-          createdBy: ctx.user.id,
-        })
-        .returning({ id: volunteerAssignments.id });
-      // Nome e telefone de quem não tem conta ficam fora da auditoria.
-      await audit(
-        {
-          userId: ctx.user.id,
-          action: "CREATE",
-          entity: "volunteer_assignment",
-          entityId: created.id,
-          details: { area: ctx.slot.area, slot: ctx.slot.label, userId: input.userId },
-        },
-        tx,
-      );
-    });
-  } catch (error) {
-    if (isUniqueViolation(error, "volunteer_assignments_slot_user_idx")) {
-      return { errors: { userId: ["Já está escalado neste posto"] } };
+  const result = await db.transaction(async (tx): Promise<FormState> => {
+    // A mesma pessoa pode voltar ao posto em outro horário, mas não em dois horários que se cruzam.
+    // A trava evita que dois coordenadores escalem a mesma pessoa ao mesmo tempo.
+    if (input.userId) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${slotId}:${input.userId}`}))`);
+      const mine = await tx
+        .select({ startTime: volunteerAssignments.startTime, endTime: volunteerAssignments.endTime })
+        .from(volunteerAssignments)
+        .where(and(eq(volunteerAssignments.slotId, slotId), eq(volunteerAssignments.userId, input.userId)));
+      const clash = mine.find((m) => overlaps(m, input));
+      if (clash) {
+        return { errors: { startTime: [`Já está neste posto em ${formatTimeRange(clash.startTime, clash.endTime)}`] } };
+      }
     }
-    throw error;
-  }
+    const [created] = await tx
+      .insert(volunteerAssignments)
+      .values({
+        slotId,
+        userId: input.userId,
+        // Com login, o nome e o telefone vêm da conta.
+        name: input.userId ? null : input.name,
+        phone: input.userId ? null : input.phone,
+        startTime: input.startTime,
+        endTime: input.endTime,
+        createdBy: ctx.user.id,
+      })
+      .returning({ id: volunteerAssignments.id });
+    // Nome e telefone de quem não tem conta ficam fora da auditoria.
+    await audit(
+      {
+        userId: ctx.user.id,
+        action: "CREATE",
+        entity: "volunteer_assignment",
+        entityId: created.id,
+        details: { area: ctx.slot.area, slot: shiftLabel(ctx.slot.name, input), userId: input.userId },
+      },
+      tx,
+    );
+    return undefined;
+  });
+  if (result) return result;
   refresh();
   return { ok: true, message: "Escalado." };
 }
@@ -164,8 +175,8 @@ export async function removeAssignment(assignmentId: string): Promise<FormState>
       id: volunteerAssignments.id,
       area: volunteerSlots.area,
       name: volunteerSlots.name,
-      startTime: volunteerSlots.startTime,
-      endTime: volunteerSlots.endTime,
+      startTime: volunteerAssignments.startTime,
+      endTime: volunteerAssignments.endTime,
     })
     .from(volunteerAssignments)
     .innerJoin(volunteerSlots, eq(volunteerSlots.id, volunteerAssignments.slotId))
@@ -181,7 +192,7 @@ export async function removeAssignment(assignmentId: string): Promise<FormState>
         action: "DELETE",
         entity: "volunteer_assignment",
         entityId: assignmentId,
-        details: { area: row.area, slot: slotLabel(row) },
+        details: { area: row.area, slot: shiftLabel(row.name, row) },
       },
       tx,
     );
@@ -190,7 +201,7 @@ export async function removeAssignment(assignmentId: string): Promise<FormState>
   return { ok: true };
 }
 
-// Começa a escala do evento a partir de outro: copia postos, horários e quantidades, sem as pessoas.
+// Começa a escala do evento a partir de outro: copia postos e quantidades, sem as pessoas.
 export async function copySlots(eventId: string, area: Area, fromEventId: string) {
   const user = await requireArea(area, { coordinator: true });
   await db.transaction(async (tx) => {
@@ -200,12 +211,7 @@ export async function copySlots(eventId: string, area: Area, fromEventId: string
       .where(and(eq(volunteerSlots.eventId, eventId), eq(volunteerSlots.area, area)));
     if (existing.n > 0) return;
     const source = await tx
-      .select({
-        name: volunteerSlots.name,
-        startTime: volunteerSlots.startTime,
-        endTime: volunteerSlots.endTime,
-        needed: volunteerSlots.needed,
-      })
+      .select({ name: volunteerSlots.name, needed: volunteerSlots.needed })
       .from(volunteerSlots)
       .where(and(eq(volunteerSlots.eventId, fromEventId), eq(volunteerSlots.area, area)));
     if (source.length === 0) return;

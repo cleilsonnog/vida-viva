@@ -4,9 +4,8 @@ import { Suspense } from "react";
 import { ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
 import { AREA_COLORS, AREA_LABELS, AREAS, areaSlug } from "@/lib/constants";
-import { listSchedule, summarize } from "@/lib/data/schedule";
-import { formatTimeRange } from "@/lib/text";
-import { EventPicker, resolveEvent, StaffBar, StaffStatus } from "./shared";
+import { coverage, eventWindow, listSchedule, summarize } from "@/lib/data/schedule";
+import { CoverageBar, EventPicker, resolveEvent, StaffStatus } from "./shared";
 
 export const metadata: Metadata = { title: "Escala de voluntários" };
 
@@ -41,7 +40,8 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
 
   const areas = AREAS.filter((a) => hasArea(user, a));
   const slots = await listSchedule(event.id, areas);
-  const total = summarize(slots);
+  const window = eventWindow(event);
+  const total = summarize(slots, window);
 
   return (
     <div className="space-y-6">
@@ -51,8 +51,8 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
           {slots.length > 0 && (
             <>
               {" · "}
-              {total.have} de {total.needed} escalados
-              {total.missing > 0 && <span className="text-amber-800"> · faltam {total.missing}</span>}
+              {total.people} pessoas escaladas
+              {total.missing > 0 && <span className="text-amber-800"> · faltam {total.missing} no horário mais vazio</span>}
             </>
           )}
         </p>
@@ -69,7 +69,7 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
       <div className="grid gap-4 md:grid-cols-2">
         {areas.map((area) => {
           const mine = slots.filter((s) => s.area === area);
-          const sum = summarize(mine);
+          const sum = summarize(mine, window);
           const href = `/escala/${areaSlug(area)}?evento=${event.id}`;
           return (
             <Card key={area} className="space-y-3">
@@ -79,27 +79,27 @@ async function Schedule({ searchParams }: PageProps<"/escala">) {
                     {AREA_LABELS[area]}
                   </h2>
                   <p className="text-sm text-stone-600">
-                    {mine.length === 0 ? "Sem postos definidos" : `${sum.have} de ${sum.needed} escalados`}
+                    {mine.length === 0 ? "Sem postos definidos" : `${sum.people} pessoas escaladas`}
                   </p>
                 </div>
-                {mine.length > 0 && <StaffStatus {...sum} />}
+                {mine.length > 0 && <StaffStatus missing={sum.missing} />}
               </div>
               {mine.length > 0 && (
                 <ul className="space-y-2">
-                  {mine.map((s) => (
-                    <li key={s.id} className="space-y-1">
-                      <div className="flex items-baseline justify-between gap-2 text-sm">
-                        <span>
-                          {s.name}
-                          {s.startTime && <span className="text-stone-500"> · {formatTimeRange(s.startTime, s.endTime)}</span>}
-                        </span>
-                        <span className={s.people.length < s.needed ? "text-amber-800" : "text-stone-600"}>
-                          {s.people.length} / {s.needed}
-                        </span>
-                      </div>
-                      <StaffBar needed={s.needed} have={s.people.length} />
-                    </li>
-                  ))}
+                  {mine.map((s) => {
+                    const cov = coverage(s.people, s.needed, window);
+                    return (
+                      <li key={s.id} className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span>{s.name}</span>
+                          <span className={cov.missing ? "text-amber-800" : "text-stone-600"}>
+                            {cov.missing ? `faltam ${cov.missing}` : "completo"} · {s.needed} por vez
+                          </span>
+                        </div>
+                        <CoverageBar segments={cov.segments} needed={s.needed} lowest={cov.lowest} compact />
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <ButtonLink href={href} variant="secondary" className="w-full">

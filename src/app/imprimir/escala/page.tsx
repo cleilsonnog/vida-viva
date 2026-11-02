@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ButtonLink, Loading } from "@/components/ui";
 import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
 import { AREA_LABELS, AREAS, areaSlug, parseArea } from "@/lib/constants";
-import { listSchedule, summarize } from "@/lib/data/schedule";
+import { coverage, eventWindow, listSchedule, summarize } from "@/lib/data/schedule";
 import { formatDate, formatPhone, formatTimeRange } from "@/lib/text";
 import { resolveEvent } from "../../(app)/escala/shared";
 import { PrintButton } from "./print-button";
@@ -27,6 +27,7 @@ async function PrintSchedule({ searchParams }: PageProps<"/imprimir/escala">) {
   const requested = typeof query.area === "string" ? parseArea(query.area) : null;
   const areas = (requested ? [requested] : [...AREAS]).filter((a) => hasArea(user, a));
   const slots = event ? await listSchedule(event.id, areas) : [];
+  const window = event ? eventWindow(event) : null;
   // Telefone é dado pessoal: só sai no papel se o coordenador pedir.
   const withPhones = query.telefones === "1";
 
@@ -59,11 +60,8 @@ async function PrintSchedule({ searchParams }: PageProps<"/imprimir/escala">) {
         areas
           .filter((area) => slots.some((s) => s.area === area))
           .map((area, i) => {
-            // No papel, em ordem de horário (dia todo primeiro).
-            const mine = slots
-              .filter((s) => s.area === area)
-              .sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? "") || a.name.localeCompare(b.name));
-            const sum = summarize(mine);
+            const mine = slots.filter((s) => s.area === area);
+            const sum = summarize(mine, window);
             const phones = withPhones && isCoordinator(user, area);
             return (
               <section key={area} className={i > 0 ? "mt-10 break-before-page print:mt-0" : ""}>
@@ -72,50 +70,53 @@ async function PrintSchedule({ searchParams }: PageProps<"/imprimir/escala">) {
                     <p className="text-sm uppercase tracking-wide text-stone-600">Escala de voluntários</p>
                     <h1 className="text-2xl font-bold">{AREA_LABELS[area]}</h1>
                     <p className="text-sm">
-                      {event.name.replace(/\s*\(demo\)$/, "")} · {formatDate(event.date)} · {sum.have} de {sum.needed}{" "}
-                      escalados
+                      {event.name.replace(/\s*\(demo\)$/, "")} · {formatDate(event.date)}
+                      {window && ` · ${window.start}–${window.end}`} · {sum.people} escalados
+                      {sum.missing > 0 && ` · faltam ${sum.missing}`}
                     </p>
                   </div>
                   <Image src="/brand/semeando-familia.png" alt="Igreja Semeando Família" width={634} height={226} className="h-auto w-36" />
                 </header>
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-stone-400 text-left">
-                      <th className="w-28 py-1 pr-2">Horário</th>
-                      <th className="w-48 py-1 pr-2">Posto</th>
-                      <th className="py-1">Voluntários</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mine.map((s) => (
-                      <tr key={s.id} className="break-inside-avoid border-b border-stone-300 align-top">
-                        <td className="py-2 pr-2 font-semibold tabular-nums">{formatTimeRange(s.startTime, s.endTime)}</td>
-                        <td className="py-2 pr-2">
-                          {s.name}
-                          <span className="block text-xs text-stone-600">
-                            {s.people.length} de {s.needed}
-                          </span>
-                        </td>
-                        <td className="py-2">
-                          <ol className="list-decimal space-y-1 pl-5">
+                <div className="space-y-5">
+                  {mine.map((s) => {
+                    const cov = coverage(s.people, s.needed, window);
+                    return (
+                      <div key={s.id} className="break-inside-avoid">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-stone-400 pb-1">
+                          <h2 className="text-base font-bold">{s.name}</h2>
+                          <p className="text-xs text-stone-600">
+                            {s.needed} ao mesmo tempo
+                            {cov.segments.length > 0 &&
+                              ` · ${cov.segments.map((g) => `${g.start}–${g.end}: ${g.count}/${s.needed}`).join(" · ")}`}
+                          </p>
+                        </div>
+                        <table className="w-full border-collapse text-sm">
+                          <tbody>
                             {s.people.map((p) => (
-                              <li key={p.id}>
-                                {p.name}
-                                {phones && p.phone && <span className="text-stone-600"> · {formatPhone(p.phone)}</span>}
-                              </li>
+                              <tr key={p.id} className="border-b border-stone-200">
+                                <td className="w-28 py-1.5 pr-2 font-semibold tabular-nums">
+                                  {formatTimeRange(p.startTime, p.endTime)}
+                                </td>
+                                <td className="py-1.5 pr-2">{p.name}</td>
+                                {phones && <td className="w-36 py-1.5 text-stone-600">{p.phone ? formatPhone(p.phone) : ""}</td>}
+                              </tr>
                             ))}
-                            {/* Vagas em aberto: linha para escrever à mão no dia. */}
-                            {Array.from({ length: Math.max(0, s.needed - s.people.length) }, (_, k) => (
-                              <li key={`vaga-${k}`} className="text-stone-400">
-                                <span className="inline-block w-56 border-b border-dotted border-stone-400">&nbsp;</span>
-                              </li>
+                            {/* Vagas em aberto (no horário mais vazio): linhas para preencher à mão no dia. */}
+                            {Array.from({ length: cov.missing }, (_, k) => (
+                              <tr key={`vaga-${k}`} className="border-b border-stone-200 text-stone-400">
+                                <td className="w-28 py-2 pr-2 tabular-nums">__:__ às __:__</td>
+                                <td className="py-2 pr-2" colSpan={phones ? 2 : 1}>
+                                  <span className="inline-block w-64 border-b border-dotted border-stone-400">&nbsp;</span>
+                                </td>
+                              </tr>
                             ))}
-                          </ol>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          </tbody>
+                        </table>
+                        {s.people.length === 0 && cov.missing === 0 && <p className="py-1 text-sm text-stone-500">Ninguém escalado.</p>}
+                      </div>
+                    );
+                  })}
+                </div>
                 <p className="mt-3 text-xs text-stone-500">Impresso em {printedAt} por {user.name}.</p>
               </section>
             );

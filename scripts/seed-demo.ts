@@ -499,45 +499,47 @@ async function populate() {
       ...basketFamilies.map((f) => ({ familyId: f.id, status: "ATIVA" as const, startDate: "2026-10-01", reason: "Renda abaixo de ½ salário mínimo", approvedBy: U.rita })),
       ...octFamilies.filter((f) => !basketFamilies.includes(f)).slice(0, 3).map((f) => ({ familyId: f.id, status: "EM_AVALIACAO" as const, reason: "Indicação do cadastro" })),
     ]);
-    // Escala do evento de novembro: postos por setor e turno, uns faltando gente, outros completos.
-    // [área, posto, início, fim (null = dia todo), necessário, escalados com login, escalados só pelo nome]
-    const SLOTS: [Area, string, string | null, string | null, number, string[], number][] = [
-      ["ROUPAS", "Atendimento adulto masculino", "09:00", "13:00", 5, [U.lucas], 2],
-      ["ROUPAS", "Atendimento adulto masculino", "13:00", "14:30", 5, [], 3],
-      ["ROUPAS", "Atendimento adulto feminino", "09:00", "13:00", 8, [U.marta, U.bia], 7],
-      ["ROUPAS", "Atendimento adulto feminino", "13:00", "14:30", 8, [U.marta], 4],
-      ["ROUPAS", "Bebê", "09:00", "14:30", 3, [], 1],
-      ["ROUPAS", "Infantil", "09:00", "14:30", 4, [], 4],
-      ["ROUPAS", "Reposição de itens", "09:00", "13:00", 2, [], 2],
-      ["ROUPAS", "Reposição de itens", "13:00", "14:30", 2, [U.lucas], 0],
-      ["ROUPAS", "Caixa / saída", null, null, 2, [], 2],
-      ["KIDS", "Recreação", "09:00", "12:00", 6, [U.paulo, U.bia], 2],
-      ["KIDS", "Entrega de brinquedos", null, null, 2, [], 2],
-      ["CESTAS", "Entrega de cestas", "09:00", "12:00", 3, [U.rita, U.carlos], 0],
-      ["CESTAS", "Montagem das cestas", "07:00", "09:00", 4, [], 4],
-      ["CADASTRO", "Recepção", "08:30", "12:00", 4, [U.joana], 1],
-      ["CADASTRO", "Cadastro completo", null, null, 3, [U.carlos], 2],
-      ["SAUDE", "Aferição de pressão", "09:00", "13:00", 3, [U.lia], 2],
-      ["JURIDICO", "Atendimento jurídico", "09:00", "12:00", 2, [U.rui], 0],
-      ["BELEZA", "Corte de cabelo", "09:00", "14:30", 4, [U.nina], 2],
+    // Escala do evento de novembro (ação das 09:00 às 14:30): cada posto diz quantas pessoas
+    // precisa ao mesmo tempo; cada pessoa tem o seu horário (null = dia todo).
+    await tx.update(schema.events).set({ startTime: "09:00", endTime: "14:30" }).where(eq(schema.events.id, nov.id));
+    // [quem (id do voluntário ou "" para alguém sem login), início, fim]
+    type Who = [string, string | null, string | null];
+    const free = (n: number, start: string | null = null, end: string | null = null): Who[] => Array.from({ length: n }, () => ["", start, end]);
+    const SLOTS: [Area, string, number, Who[]][] = [
+      ["ROUPAS", "Atendimento adulto masculino", 5, [[U.lucas, "09:00", "13:00"], ...free(2, "09:00", "13:00"), ...free(3, "13:00", "14:30")]],
+      ["ROUPAS", "Atendimento adulto feminino", 8, [[U.marta, "09:00", "13:00"], [U.bia, "09:00", "12:00"], ...free(7, "09:00", "13:00"), [U.marta, "13:00", "14:30"], ...free(4, "13:00", "14:30")]],
+      ["ROUPAS", "Bebê", 3, free(1)],
+      ["ROUPAS", "Infantil", 4, free(4)],
+      ["ROUPAS", "Reposição de itens", 2, [...free(2, "09:00", "13:00"), [U.lucas, "13:00", "14:30"]]],
+      ["ROUPAS", "Caixa / saída", 2, free(2)],
+      ["KIDS", "Recreação", 6, [[U.paulo, "09:00", "12:00"], [U.bia, "12:00", "14:30"], ...free(2)]],
+      ["KIDS", "Entrega de brinquedos", 2, free(2)],
+      ["CESTAS", "Entrega de cestas", 3, [[U.rita, null, null], [U.carlos, "09:00", "12:00"]]],
+      ["CESTAS", "Montagem das cestas", 4, free(4)],
+      ["CADASTRO", "Recepção", 4, [[U.joana, null, null], ...free(1, "09:00", "12:00")]],
+      ["CADASTRO", "Cadastro completo", 3, [[U.carlos, null, null], ...free(2)]],
+      ["SAUDE", "Aferição de pressão", 3, [[U.lia, null, null], ...free(2, "09:00", "13:00")]],
+      ["JURIDICO", "Atendimento jurídico", 2, [[U.rui, null, null]]],
+      ["BELEZA", "Corte de cabelo", 4, [[U.nina, null, null], ...free(2)]],
     ];
     const coordinatorOf = (area: Area) => people_.find((p) => p.areas.some(([a, r]) => a === area && r === "COORDENADOR"))!.key;
-    for (const [area, name, startTime, endTime, needed, logins, free] of SLOTS) {
-      const [slot] = await tx
-        .insert(schema.volunteerSlots)
-        .values({ eventId: nov.id, area, name, startTime, endTime, needed })
-        .returning({ id: schema.volunteerSlots.id });
+    for (const [area, name, needed, who] of SLOTS) {
+      const [slot] = await tx.insert(schema.volunteerSlots).values({ eventId: nov.id, area, name, needed }).returning({ id: schema.volunteerSlots.id });
       const createdBy = U[coordinatorOf(area)];
-      const rows = [
-        ...logins.map((userId) => ({ slotId: slot.id, userId, createdBy })),
-        ...Array.from({ length: free }, () => ({
-          slotId: slot.id,
-          name: `${pick([...FEMALE, ...MALE])} ${pick(SURNAMES)}`,
-          phone: chance(0.7) ? `119${int(1000, 9999)}${int(1000, 9999)}` : null,
-          createdBy,
-        })),
-      ];
-      if (rows.length) await tx.insert(schema.volunteerAssignments).values(rows);
+      await tx.insert(schema.volunteerAssignments).values(
+        who.map(([userId, startTime, endTime]) =>
+          userId
+            ? { slotId: slot.id, userId, startTime, endTime, createdBy }
+            : {
+                slotId: slot.id,
+                name: `${pick([...FEMALE, ...MALE])} ${pick(SURNAMES)}`,
+                phone: chance(0.7) ? `119${int(1000, 9999)}${int(1000, 9999)}` : null,
+                startTime,
+                endTime,
+                createdBy,
+              },
+        ),
+      );
     }
 
     for (const [name, side_] of Object.entries(MIN_STOCK)) {

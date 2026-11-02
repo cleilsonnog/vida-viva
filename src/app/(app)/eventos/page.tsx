@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { listEvents } from "@/lib/data/events";
 import { formatDate } from "@/lib/text";
 import { activateEvent, deactivateEvent } from "./actions";
-import { EventForm } from "./event-form";
+import { EventForm, EventHoursForm } from "./event-form";
 
 export const metadata: Metadata = { title: "Eventos" };
 
@@ -42,6 +42,7 @@ async function EventList() {
               </p>
               <p className="text-sm text-stone-600">{formatDate(ev.date)}</p>
             </div>
+            <EventHoursForm eventId={ev.id} start={ev.startTime?.slice(0, 5) ?? ""} end={ev.endTime?.slice(0, 5) ?? ""} />
             <form action={ev.active ? deactivateEvent.bind(null, ev.id) : activateEvent.bind(null, ev.id)}>
               <Button type="submit" variant="secondary">
                 {ev.active ? "Desativar" : "Ativar"}

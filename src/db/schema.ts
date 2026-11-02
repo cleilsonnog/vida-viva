@@ -128,6 +128,9 @@ export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   date: date("date").notNull(),
+  // Horário da ação (opcional): a escala usa para achar horários sem ninguém no começo e no fim.
+  startTime: time("start_time"),
+  endTime: time("end_time"),
   notes: text("notes"),
   active: boolean("active").notNull().default(false),
   ...timestamps,
@@ -427,8 +430,8 @@ export const services = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Escala de voluntários: postos por setor em cada evento, com quantos são necessários.
-// O posto pode ter horário (turno); sem horário, vale o dia todo
+// Escala de voluntários: postos por setor em cada evento, com quantas pessoas precisam estar
+// lá AO MESMO TEMPO. O horário é de cada pessoa escalada (os turnos se revezam ao longo do dia)
 // ---------------------------------------------------------------------------
 
 export const volunteerSlots = pgTable(
@@ -440,25 +443,18 @@ export const volunteerSlots = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     area: areaEnum("area").notNull(),
     name: text("name").notNull(),
-    startTime: time("start_time"),
-    endTime: time("end_time"),
     needed: integer("needed").notNull(),
     ...timestamps,
   },
   (t) => [
-    // O mesmo posto pode se repetir em horários diferentes; "dia todo" (null) conta como um horário.
-    unique("volunteer_slots_event_area_name_start_key")
-      .on(t.eventId, t.area, t.name, t.startTime)
-      .nullsNotDistinct(),
+    uniqueIndex("volunteer_slots_event_area_name_idx").on(t.eventId, t.area, t.name),
     check("volunteer_slots_needed_positive", sql`${t.needed} > 0`),
-    check(
-      "volunteer_slots_time_range",
-      sql`(${t.startTime} is null and ${t.endTime} is null) or (${t.startTime} is not null and ${t.endTime} > ${t.startTime})`,
-    ),
   ],
 );
 
-// Quem está escalado: um voluntário com login ou só nome e telefone (quem vem ajudar sem conta).
+// Quem está escalado: um voluntário com login ou só nome e telefone (quem vem ajudar sem conta),
+// com o horário dele no posto (sem horário = o dia todo). A mesma pessoa pode voltar ao posto
+// em outro horário (ex.: manhã e fim da tarde); horários que se sobrepõem são barrados na action.
 export const volunteerAssignments = pgTable(
   "volunteer_assignments",
   {
@@ -469,16 +465,20 @@ export const volunteerAssignments = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     name: text("name"),
     phone: text("phone"),
+    startTime: time("start_time"),
+    endTime: time("end_time"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
     createdAt: timestamps.createdAt,
   },
   (t) => [
-    uniqueIndex("volunteer_assignments_slot_user_idx")
-      .on(t.slotId, t.userId)
-      .where(sql`${t.userId} is not null`),
+    index("volunteer_assignments_slot_idx").on(t.slotId),
     check("volunteer_assignments_who", sql`${t.userId} is not null or ${t.name} is not null`),
+    check(
+      "volunteer_assignments_time_range",
+      sql`(${t.startTime} is null and ${t.endTime} is null) or (${t.startTime} is not null and ${t.endTime} > ${t.startTime})`,
+    ),
   ],
 );
 

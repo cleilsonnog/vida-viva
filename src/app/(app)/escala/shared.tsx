@@ -41,32 +41,57 @@ export function EventPicker({
   );
 }
 
-// `missing` vem somado posto a posto quando é a situação do setor inteiro.
-export function StaffStatus({
-  needed,
-  have,
-  missing = Math.max(0, needed - have),
-}: {
-  needed: number;
-  have: number;
-  missing?: number;
-}) {
-  if (missing > 0) return <Badge tone="amber">Faltam {missing}</Badge>;
-  if (have > needed) return <Badge tone="emerald">Completo (+{have - needed})</Badge>;
-  return <Badge tone="emerald">Completo</Badge>;
+export function StaffStatus({ missing }: { missing: number }) {
+  return missing > 0 ? <Badge tone="amber">Faltam {missing}</Badge> : <Badge tone="emerald">Completo</Badge>;
 }
 
-export function StaffBar({ needed, have }: { needed: number; have: number }) {
-  const pct = needed ? Math.min(100, Math.round((have / needed) * 100)) : 0;
+type Segment = { start: string; end: string; count: number };
+
+// Cobertura ao longo do dia: cada faixa com quantas pessoas estão no posto.
+// Verde = completo; laranja = falta gente naquele horário.
+// `compact`: só a barra, sem a lista de horários (quadro geral).
+export function CoverageBar({
+  segments,
+  needed,
+  lowest,
+  compact = false,
+}: {
+  segments: Segment[];
+  needed: number;
+  lowest: number;
+  compact?: boolean;
+}) {
+  if (segments.length === 0) {
+    const pct = Math.min(100, Math.round((lowest / needed) * 100));
+    return (
+      <div className="h-2 overflow-hidden rounded-full bg-stone-200" aria-label={`${lowest} de ${needed}`}>
+        <div className={`h-full rounded-full ${lowest >= needed ? "bg-brand-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
+      </div>
+    );
+  }
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const total = minutes(segments.at(-1)!.end) - minutes(segments[0].start);
   return (
-    <div
-      className="h-2 overflow-hidden rounded-full bg-stone-200"
-      role="progressbar"
-      aria-valuenow={have}
-      aria-valuemax={needed}
-      aria-label={`${have} de ${needed}`}
-    >
-      <div className={`h-full rounded-full ${have >= needed ? "bg-brand-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
+    <div className="space-y-1">
+      <div className="flex h-2 gap-px overflow-hidden rounded-full">
+        {segments.map((s) => (
+          <div
+            key={s.start}
+            title={`${s.start}–${s.end}: ${s.count} de ${needed}`}
+            className={s.count >= needed ? "bg-brand-600" : s.count === 0 ? "bg-red-400" : "bg-amber-500"}
+            style={{ width: `${((minutes(s.end) - minutes(s.start)) / total) * 100}%` }}
+          />
+        ))}
+      </div>
+      {!compact && (
+      <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-stone-600">
+        {segments.map((s) => (
+          <li key={s.start} className={s.count < needed ? "font-medium text-amber-800" : ""}>
+            {s.start}–{s.end}: {s.count}/{needed}
+          </li>
+        ))}
+      </ul>
+      )}
     </div>
   );
 }
