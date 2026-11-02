@@ -50,6 +50,13 @@
       "when": 1793627839427,
       "tag": "0006_escala_horarios",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793629182491,
+      "tag": "0007_sessao_e_rate_limit",
+      "breakpoints": true
     }
   ]
 }

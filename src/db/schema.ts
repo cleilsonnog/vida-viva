@@ -100,6 +100,8 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   isAdmin: boolean("is_admin").notNull().default(false),
+  // Sobe ao trocar/resetar a senha: invalida as sessões abertas (ver lib/session.ts).
+  sessionVersion: integer("session_version").notNull().default(0),
   active: boolean("active").notNull().default(true),
   // Senha temporária (gerada pelo sistema): troca obrigatória no próximo acesso.
   mustChangePassword: boolean("must_change_password").notNull().default(false),
@@ -479,6 +481,17 @@ export const volunteerAssignments = pgTable(
     check("volunteer_assignments_who", sql`${t.userId} is not null or ${t.name} is not null`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Rate limit (login, senha, importação): contador por chave numa janela de tempo.
+// A chave é um hash (e-mail e IP não ficam gravados em claro).
+// ---------------------------------------------------------------------------
+
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
 
 // ---------------------------------------------------------------------------
 // Auditoria (LGPD): quem fez o quê

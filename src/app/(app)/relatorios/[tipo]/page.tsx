@@ -18,7 +18,7 @@ export default function ReportPage(props: PageProps<"/relatorios/[tipo]">) {
 
 async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo]">) {
   const [{ tipo }, query] = await Promise.all([params, searchParams]);
-  if (!(tipo in REPORT_TYPES)) notFound();
+  if (!Object.hasOwn(REPORT_TYPES, tipo)) notFound();
   const type = tipo as ReportType;
   const user = await requireReports();
   const filters = Object.fromEntries(

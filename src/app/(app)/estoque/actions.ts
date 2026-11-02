@@ -17,10 +17,11 @@ import {
   stockMovements,
 } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { isCoordinator, requireArea } from "@/lib/auth";
+import { isCoordinator, requireStockArea } from "@/lib/auth";
 import { basketBlockReason, describeVariant, stockAreaSlug, type StockArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { getReceivedInEvent, listCategories, listRules, lockBalances } from "@/lib/data/stock";
+import { hit, LIMITS, waitMessage } from "@/lib/rate-limit";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
 import {
   IMPORT_MAX_BYTES,
@@ -51,7 +52,7 @@ export async function registerDonation(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area);
+  const user = await requireStockArea(area);
   const data = formToObject(formData);
   const parsed = donationSchema.safeParse({ ...data, lines: data.lines ?? [] });
   if (!parsed.success) {
@@ -166,7 +167,7 @@ export async function createCategory(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   const parsed = categorySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -195,7 +196,7 @@ export async function setCategoryMinStock(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   const parsed = minStockSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   await db.transaction(async (tx) => {
@@ -214,7 +215,7 @@ export async function setCategoryMinStock(
 
 // Desativar só esconde a categoria das novas doações; o saldo continua aparecendo.
 export async function setCategoryActive(area: StockArea, categoryId: string, active: boolean) {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   await db.transaction(async (tx) => {
     await tx
       .update(categories)
@@ -241,7 +242,7 @@ export async function adjustStock(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area);
+  const user = await requireStockArea(area);
   const parsed = adjustmentSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;
@@ -314,7 +315,7 @@ export async function deliver(
   _state: DeliveryState,
   formData: FormData,
 ): Promise<DeliveryState> {
-  const user = await requireArea(area);
+  const user = await requireStockArea(area);
   const data = formToObject(formData);
   const parsed = deliverySchema.safeParse({ ...data, lines: data.lines ?? [] });
   if (!parsed.success) {
@@ -505,7 +506,7 @@ async function checkLimits(
 
 // Limites por pessoa no evento ativo (roupas e kids).
 export async function createRule(area: StockArea, _state: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   const parsed = ruleSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const event = await getActiveEvent();
@@ -538,7 +539,7 @@ export async function createRule(area: StockArea, _state: FormState, formData: F
 }
 
 export async function deleteRule(area: StockArea, ruleId: string) {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   await db.transaction(async (tx) => {
     await tx
       .delete(distributionRules)
@@ -557,7 +558,7 @@ export async function assignRecipient(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area);
+  const user = await requireStockArea(area);
   const parsed = recipientSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;
@@ -657,7 +658,10 @@ export async function previewImport(
   _state: ImportState,
   formData: FormData,
 ): Promise<ImportState> {
-  await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
+  // Ler planilha custa CPU e memória: limita por usuário.
+  const rate = await hit(`import:${user.id}`, LIMITS.import);
+  if (!rate.ok) return { message: waitMessage(rate.retryAfter) };
   const file = formData.get("file");
   const receivedAt = String(formData.get("receivedAt") ?? "");
   if (!(file instanceof File) || file.size === 0) return { errors: { file: ["Escolha a planilha"] } };
@@ -683,7 +687,7 @@ export async function confirmImport(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireStockArea(area, { coordinator: true });
   let lines: unknown;
   try {
     lines = JSON.parse(String(formData.get("lines") ?? "[]"));

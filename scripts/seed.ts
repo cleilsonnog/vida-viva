@@ -51,6 +51,8 @@ async function main() {
       email: ADMIN_EMAIL.toLowerCase(),
       passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 10),
       isAdmin: true,
+      // A senha do .env é provisória: no primeiro acesso o admin cria a dele.
+      mustChangePassword: true,
     })
     .onConflictDoNothing({ target: schema.users.email });
 

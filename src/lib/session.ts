@@ -6,7 +6,9 @@ const COOKIE_NAME = "vv_session";
 // Um turno de trabalho de um dia de ação.
 const SESSION_HOURS = 12;
 
-type SessionPayload = { userId: string };
+// `v` = users.session_version no login. Trocar/resetar a senha (ou "sair de todos os aparelhos")
+// sobe a versão e derruba os cookies antigos, que de outro modo valeriam até expirar.
+type SessionPayload = { userId: string; v: number };
 
 function secretKey() {
   const secret = process.env.SESSION_SECRET;
@@ -16,9 +18,9 @@ function secretKey() {
   return new TextEncoder().encode(secret);
 }
 
-export async function createSession(userId: string) {
+export async function createSession(userId: string, version: number) {
   const expiresAt = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000);
-  const token = await new SignJWT({ userId } satisfies SessionPayload)
+  const token = await new SignJWT({ userId, v: version } satisfies SessionPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(expiresAt)
@@ -38,13 +40,14 @@ export async function readSession(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-export async function verifySessionToken(token: string | undefined) {
+export async function verifySessionToken(token: string | undefined): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify<SessionPayload>(token, secretKey(), {
       algorithms: ["HS256"],
     });
-    return payload.userId ? { userId: payload.userId } : null;
+    // Cookie de antes da versão (sem `v`) não vale: obriga a entrar de novo.
+    return payload.userId && typeof payload.v === "number" ? { userId: payload.userId, v: payload.v } : null;
   } catch {
     return null;
   }

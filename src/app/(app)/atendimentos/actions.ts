@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { families, people, services, serviceTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { requireArea } from "@/lib/auth";
+import { requireServiceArea } from "@/lib/auth";
 import type { ServiceArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
@@ -21,7 +21,7 @@ export async function registerService(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea(area);
+  const user = await requireServiceArea(area);
   const parsed = serviceSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
   const input = parsed.data;
@@ -54,7 +54,7 @@ export async function registerService(
 }
 
 export async function createServiceType(area: ServiceArea, _state: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireServiceArea(area, { coordinator: true });
   const parsed = serviceTypeSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   try {
@@ -74,7 +74,7 @@ export async function createServiceType(area: ServiceArea, _state: FormState, fo
 
 // Desativar só esconde dos novos registros; o histórico continua.
 export async function setServiceTypeActive(area: ServiceArea, typeId: string, active: boolean) {
-  const user = await requireArea(area, { coordinator: true });
+  const user = await requireServiceArea(area, { coordinator: true });
   await db.transaction(async (tx) => {
     await tx
       .update(serviceTypes)

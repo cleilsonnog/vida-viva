@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -77,7 +77,8 @@ export async function updateUser(
     await db.transaction(async (tx) => {
       await tx
         .update(users)
-        .set(data)
+        // Desativar derruba as sessões: se for reativado, precisa entrar de novo.
+        .set(data.active ? data : { ...data, sessionVersion: sql`${users.sessionVersion} + 1` })
         .where(eq(users.id, userId));
       await tx.delete(userAreas).where(eq(userAreas.userId, userId));
       if (areas.length) {
@@ -105,7 +106,12 @@ export async function resetPassword(userId: string): Promise<UserFormState> {
   const [user] = await db.transaction(async (tx) => {
     const updated = await tx
       .update(users)
-      .set({ passwordHash: await bcrypt.hash(tempPassword, 10), mustChangePassword: true })
+      // Derruba as sessões abertas: sem isso, quem tivesse o cookie trocaria a senha sem saber a atual.
+      .set({
+        passwordHash: await bcrypt.hash(tempPassword, 10),
+        mustChangePassword: true,
+        sessionVersion: sql`${users.sessionVersion} + 1`,
+      })
       .where(eq(users.id, userId))
       .returning({ email: users.email });
     await audit({ userId: admin.id, action: "RESET_PASSWORD", entity: "user", entityId: userId }, tx);

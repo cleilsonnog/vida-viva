@@ -4,7 +4,15 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { AREAS as AREAS_ALL, type Area, type AreaRole } from "./constants";
+import {
+  AREAS as AREAS_ALL,
+  SERVICE_AREAS,
+  STOCK_AREAS,
+  type Area,
+  type AreaRole,
+  type ServiceArea,
+  type StockArea,
+} from "./constants";
 import { readSession } from "./session";
 
 export type CurrentUser = {
@@ -22,10 +30,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const user = await db.query.users.findFirst({
     where: eq(users.id, session.userId),
-    columns: { id: true, name: true, isAdmin: true, active: true, mustChangePassword: true },
+    columns: { id: true, name: true, isAdmin: true, active: true, mustChangePassword: true, sessionVersion: true },
     with: { areas: { columns: { area: true, role: true } } },
   });
-  if (!user || !user.active) return null;
+  if (!user || !user.active || user.sessionVersion !== session.v) return null;
 
   return {
     id: user.id,
@@ -57,6 +65,18 @@ export async function requireArea(area: Area, opts: { coordinator?: boolean } = 
   const allowed = opts.coordinator ? isCoordinator(user, area) : hasArea(user, area);
   if (!allowed) redirect("/sem-acesso");
   return user;
+}
+
+// A área chega nas actions como argumento vindo do navegador (bind): confere também o tipo,
+// para um coordenador de Saúde não criar, por exemplo, categoria de estoque na área dele.
+export async function requireStockArea(area: StockArea, opts: { coordinator?: boolean } = {}) {
+  if (!(STOCK_AREAS as readonly string[]).includes(area)) redirect("/sem-acesso");
+  return requireArea(area, opts);
+}
+
+export async function requireServiceArea(area: ServiceArea, opts: { coordinator?: boolean } = {}) {
+  if (!(SERVICE_AREAS as readonly string[]).includes(area)) redirect("/sem-acesso");
+  return requireArea(area, opts);
 }
 
 // Programa de cestas: CADASTRO indica e acompanha junto com CESTAS; coordenador de qualquer uma decide.

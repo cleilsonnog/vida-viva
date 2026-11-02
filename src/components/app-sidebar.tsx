@@ -9,6 +9,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  MonitorSmartphone,
   Puzzle,
   Scale,
   Scissors,
@@ -24,7 +25,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { logout } from "@/app/login/actions";
+import { logout, logoutEverywhere } from "@/app/login/actions";
 import { Avatar, AvatarFallback } from "@/components/shadcn/avatar";
 import {
   DropdownMenu,
@@ -300,6 +301,14 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
                     <button type="submit" className="w-full">
                       <LogOut />
                       Sair
+                    </button>
+                  </DropdownMenuItem>
+                </form>
+                <form action={logoutEverywhere}>
+                  <DropdownMenuItem asChild>
+                    <button type="submit" className="w-full">
+                      <MonitorSmartphone />
+                      Sair de todos os aparelhos
                     </button>
                   </DropdownMenuItem>
                 </form>

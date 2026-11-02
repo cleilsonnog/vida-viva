@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { Card } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
@@ -8,6 +11,9 @@ export const metadata: Metadata = { title: "Entrar" };
 export default function LoginPage() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-12">
+      <Suspense>
+        <RedirectIfSignedIn />
+      </Suspense>
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           <Image
@@ -30,4 +36,11 @@ export default function LoginPage() {
       </div>
     </main>
   );
+}
+
+// Já entrou (e a sessão ainda vale no banco)? Vai direto para o sistema.
+async function RedirectIfSignedIn() {
+  const user = await getCurrentUser();
+  if (user) redirect(user.mustChangePassword ? "/trocar-senha" : "/");
+  return null;
 }

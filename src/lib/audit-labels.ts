@@ -5,6 +5,7 @@ import { AREA_LABELS, type Area } from "./constants";
 export const AUDIT_ACTIONS: Record<string, string> = {
   LOGIN: "entrou no sistema",
   LOGOUT: "saiu do sistema",
+  LOGOUT_ALL: "saiu de todos os aparelhos",
   LOGIN_FAILED: "errou a senha ao entrar",
   CREATE: "criou",
   UPDATE: "alterou",
@@ -43,10 +44,10 @@ type Entry = { action: string; entity: string; details: unknown; targetUserName:
 // Frase sem o nome de quem fez: "registrou uma entrega em Roupas (loja)".
 export function describeAudit(e: Entry): string {
   const d = (e.details ?? {}) as Record<string, unknown>;
-  const area = typeof d.area === "string" && d.area in AREA_LABELS ? AREA_LABELS[d.area as Area] : null;
+  const area = typeof d.area === "string" && Object.hasOwn(AREA_LABELS, d.area) ? AREA_LABELS[d.area as Area] : null;
   const what = AUDIT_ENTITIES[e.entity] ?? e.entity;
 
-  if (["LOGIN", "LOGOUT", "LOGIN_FAILED", "CHANGE_PASSWORD"].includes(e.action)) {
+  if (["LOGIN", "LOGOUT", "LOGOUT_ALL", "LOGIN_FAILED", "CHANGE_PASSWORD"].includes(e.action)) {
     return e.action === "LOGIN_FAILED" && typeof d.email === "string"
       ? `${AUDIT_ACTIONS.LOGIN_FAILED} (${d.email})`
       : AUDIT_ACTIONS[e.action];

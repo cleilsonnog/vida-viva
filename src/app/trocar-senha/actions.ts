@@ -1,12 +1,14 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
+import { hit, isLimited, LIMITS, waitMessage } from "@/lib/rate-limit";
+import { createSession } from "@/lib/session";
 import { fieldErrors, passwordChangeSchema, type FormState } from "@/lib/validations";
 
 // Troca de senha pelo próprio voluntário. Serve à troca obrigatória do primeiro acesso
@@ -26,20 +28,34 @@ export async function changePassword(_state: FormState, formData: FormData): Pro
 
   const row = await db.query.users.findFirst({ where: eq(users.id, user.id), columns: { passwordHash: true } });
   if (!row) redirect("/login");
+  const limitKey = `password:${user.id}`;
+  if (!forced) {
+    const { limited, retryAfter } = await isLimited(limitKey, LIMITS.passwordCheck);
+    if (limited) return { message: waitMessage(retryAfter) };
+  }
   if (!forced && !(current && (await bcrypt.compare(current, row.passwordHash)))) {
+    await hit(limitKey, LIMITS.passwordCheck);
     return { errors: { current: ["Senha atual incorreta"] } };
   }
   if (forced && (await bcrypt.compare(next, row.passwordHash))) {
     return { errors: { next: ["Crie uma senha diferente da temporária"] } };
   }
 
-  await db.transaction(async (tx) => {
-    await tx
+  // Nova versão de sessão: os outros aparelhos (ou um cookie roubado) saem; este continua.
+  const version = await db.transaction(async (tx) => {
+    const [updated] = await tx
       .update(users)
-      .set({ passwordHash: await bcrypt.hash(next, 10), mustChangePassword: false })
-      .where(eq(users.id, user.id));
+      .set({
+        passwordHash: await bcrypt.hash(next, 10),
+        mustChangePassword: false,
+        sessionVersion: sql`${users.sessionVersion} + 1`,
+      })
+      .where(eq(users.id, user.id))
+      .returning({ sessionVersion: users.sessionVersion });
     await audit({ userId: user.id, action: "CHANGE_PASSWORD", entity: "user", entityId: user.id, details: { forced } }, tx);
+    return updated.sessionVersion;
   });
+  await createSession(user.id, version);
 
   if (forced) redirect("/?senha=criada");
   return { ok: true, message: "Senha alterada." };

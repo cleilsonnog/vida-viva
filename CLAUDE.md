@@ -138,6 +138,17 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   (turno atual com selo "Agora"). Impressão em `/imprimir/escala?evento=&area=` (fora do layout com menu; um
   setor por folha, vagas abertas viram linhas para escrever à mão; telefones só com `telefones=1` e só para coordenador)
   Dados em [src/lib/data/schedule.ts](src/lib/data/schedule.ts). Telefone de quem não tem conta não vai para a auditoria
+- Segurança (migration 0007):
+  - Sessão com versão: `users.session_version` vai no JWT (`v`) e `getCurrentUser` compara. Trocar senha (mantém
+    a sessão atual), reset pelo admin, desativar e "Sair de todos os aparelhos" sobem a versão e derrubam os
+    cookies antigos. O proxy NÃO tira ninguém do `/login` (o cookie pode estar revogado); a própria página checa
+  - Rate limit no Postgres (`rate_limits`, chave em hash; [src/lib/rate-limit.ts](src/lib/rate-limit.ts)): login por
+    e-mail (5 erros/15 min) e por IP (30/15 min, folgado por causa do Wi-Fi da igreja), senha atual errada,
+    importação e CSV. Login com e-mail inexistente roda o bcrypt mesmo assim (tempo não denuncia contas)
+  - Cabeçalhos em `next.config.ts`: CSP sem nonce (nonce deixaria tudo dinâmico), frame-ancestors none, nosniff, HSTS
+  - Actions de estoque/atendimento usam `requireStockArea`/`requireServiceArea` (a área chega do navegador via bind)
+  - CSV neutraliza fórmulas (`=`, `+`, `-`, `@`); use `Object.hasOwn` para checar chave vinda da URL
+  - O admin criado pelo `db:seed` é obrigado a trocar a senha no primeiro acesso
 - Auditoria (`/auditoria`, só admin): linha do tempo legível com filtros (quem, o quê, ação, período) e
   paginação. Textos em [src/lib/audit-labels.ts](src/lib/audit-labels.ts) — ao criar um `audit()` com ação ou
   entidade nova, inclua o rótulo lá. Também registra LOGOUT e LOGIN_FAILED (com o e-mail tentado).
@@ -157,6 +168,6 @@ Próximo:
 1. Deploy: Vercel + Neon (planejado). Checklist: merge na `main` e repositório no GitHub; projeto Neon na região
    São Paulo (sa-east-1) com a URL "pooled"; na Vercel, funções na região `gru1` e variáveis `DATABASE_URL` e
    `SESSION_SECRET` NOVO (não reaproveitar o local); rodar `db:migrate` e `db:seed` contra a Neon (NUNCA
-   `db:demo`); trocar a senha do admin no primeiro acesso; conferir o backup/restauração da Neon
+   `db:demo`); ativar regra de rate limit no Firewall da Vercel (proteção geral contra excesso de requisições); trocar a senha do admin no primeiro acesso; conferir o backup/restauração da Neon
 
 Mantenha esta seção atualizada ao terminar cada etapa.
