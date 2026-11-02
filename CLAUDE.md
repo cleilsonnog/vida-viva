@@ -55,7 +55,9 @@ a `DATABASE_URL` pela URL "pooled", rodar `db:migrate` e `db:seed`.
 - **Texto**: `normalizeName` (busca sem acento, coluna `search_name`), `onlyDigits`, `isValidCpf`, `formatCpf/Phone/Date`, `ageFrom` em [src/lib/text.ts](src/lib/text.ts).
 - **LGPD**: toda mudança relevante chama `audit(...)` ([src/lib/audit.ts](src/lib/audit.ts)), dentro da mesma transação quando houver.
   O consentimento fica gravado na família (`consentAt`, `consentVersion` = `CONSENT_VERSION`, `consentCollectedBy`).
-  `socialNotes` só pode ser visto pela área CADASTRO.
+  `socialNotes` só pode ser visto pela área CADASTRO. CPF inteiro também: para as outras áreas `getFamily` já devolve
+  mascarado (`maskCpf`, `***.456.789-**`) e, na edição de pessoa, o CPF gravado fica travado (a action ignora o campo).
+  A busca por CPF continua valendo para todos (compara no servidor; o resultado não mostra o CPF)
 - **Estoque**: o saldo é sempre a soma de `stock_movements` (+ entrada / − saída). Nunca guardar ou editar saldo.
   O mesmo motor serve ROUPAS, KIDS e CESTAS. Uma entrega (`distributions` + `distribution_lines`) gera
   movimentos `SAIDA_ENTREGA`. `distribution_rules` limita a quantidade por pessoa no evento (com `categoryId` nulo = limite total da área);

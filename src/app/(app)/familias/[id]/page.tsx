@@ -140,7 +140,7 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
                     {[
                       age !== null && `${age} ${age === 1 ? "ano" : "anos"}`,
                       p.gender && GENDER_LABELS[p.gender],
-                      p.cpf && `CPF ${formatCpf(p.cpf)}`,
+                      p.cpf && `CPF ${family.canSeeSocial ? formatCpf(p.cpf) : p.cpf}`,
                       ...sizes,
                     ]
                       .filter(Boolean)

@@ -32,6 +32,13 @@ export function formatCpf(value: string | null | undefined): string {
   return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 }
 
+// CPF para quem não é do Cadastro (LGPD): só os 6 dígitos do meio, como no padrão do governo.
+export function maskCpf(value: string | null | undefined): string {
+  const cpf = onlyDigits(value ?? "");
+  if (cpf.length !== 11) return "";
+  return `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`;
+}
+
 export function formatPhone(value: string | null | undefined): string {
   const phone = onlyDigits(value ?? "");
   if (phone.length === 11) return phone.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");

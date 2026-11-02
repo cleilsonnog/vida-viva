@@ -25,7 +25,8 @@ const memberRelationships = Object.fromEntries(
   Object.entries(RELATIONSHIP_LABELS).filter(([k]) => k !== "RESPONSAVEL"),
 );
 
-export function PersonForm({ familyId, person }: { familyId: string; person?: Person }) {
+// `lockedCpf`: CPF mascarado de quem não é do Cadastro (só leitura; o servidor também ignora o campo).
+export function PersonForm({ familyId, person, lockedCpf }: { familyId: string; person?: Person; lockedCpf?: string }) {
   const [state, action, pending] = useActionState(
     savePerson.bind(null, familyId, person?.id ?? null),
     undefined,
@@ -39,9 +40,15 @@ export function PersonForm({ familyId, person }: { familyId: string; person?: Pe
           <Input id="fullName" name="fullName" required defaultValue={person?.fullName} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="CPF" htmlFor="cpf" errors={e.cpf}>
-            <Input id="cpf" name="cpf" inputMode="numeric" defaultValue={formatCpf(person?.cpf)} />
-          </Field>
+          {lockedCpf ? (
+            <Field label="CPF" htmlFor="cpf" hint="Só o Cadastro vê o CPF completo e pode alterá-lo.">
+              <Input id="cpf" value={lockedCpf} disabled readOnly />
+            </Field>
+          ) : (
+            <Field label="CPF" htmlFor="cpf" errors={e.cpf}>
+              <Input id="cpf" name="cpf" inputMode="numeric" defaultValue={formatCpf(person?.cpf)} />
+            </Field>
+          )}
           <Field label="Data de nascimento" htmlFor="birthDate" errors={e.birthDate}>
             <Input id="birthDate" name="birthDate" type="date" defaultValue={person?.birthDate ?? ""} />
           </Field>

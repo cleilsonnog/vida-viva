@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Loading, PageHeader } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { hasArea, requireUser } from "@/lib/auth";
 import { getPerson } from "@/lib/data/families";
+import { maskCpf } from "@/lib/text";
 import { PersonForm } from "../person-form";
 
 export const metadata: Metadata = { title: "Editar pessoa" };
@@ -22,9 +23,13 @@ export default function EditPersonPage({ params }: Props) {
 }
 
 async function EditPerson({ params }: { params: Props["params"] }) {
-  const [{ id, personId }] = await Promise.all([params, requireUser()]);
+  const [{ id, personId }, user] = await Promise.all([params, requireUser()]);
   if (![id, personId].every((v) => /^[0-9a-f-]{36}$/i.test(v))) notFound();
   const person = await getPerson(id, personId);
   if (!person) notFound();
+  // Fora do Cadastro, o CPF já gravado aparece mascarado e não pode ser trocado.
+  if (!hasArea(user, "CADASTRO") && person.cpf) {
+    return <PersonForm familyId={id} person={{ ...person, cpf: null }} lockedCpf={maskCpf(person.cpf)} />;
+  }
   return <PersonForm familyId={id} person={person} />;
 }

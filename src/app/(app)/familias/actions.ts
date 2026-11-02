@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { families, followUps, people } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { requireArea, requireUser } from "@/lib/auth";
+import { hasArea, requireArea, requireUser } from "@/lib/auth";
 import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
@@ -176,12 +176,18 @@ export async function savePerson(
       if (personId) {
         const current = await tx.query.people.findFirst({
           where: and(eq(people.id, personId), eq(people.familyId, familyId)),
-          columns: { isResponsible: true },
+          columns: { isResponsible: true, cpf: true },
         });
         if (!current) throw new Error("Pessoa não encontrada nesta família.");
+        // Fora do Cadastro o CPF gravado nem é mostrado: o que vier no formulário é ignorado.
+        const keepCpf = current.cpf && !hasArea(user, "CADASTRO");
         await tx
           .update(people)
-          .set({ ...values, relationship: current.isResponsible ? "RESPONSAVEL" : values.relationship })
+          .set({
+            ...values,
+            cpf: keepCpf ? current.cpf : values.cpf,
+            relationship: current.isResponsible ? "RESPONSAVEL" : values.relationship,
+          })
           .where(eq(people.id, personId));
         await audit({ userId: user.id, action: "UPDATE", entity: "person", entityId: personId }, tx);
       } else {

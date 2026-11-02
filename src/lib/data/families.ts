@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm"
 import { db } from "@/db";
 import { families, followUps, people } from "@/db/schema";
 import { hasArea, type CurrentUser } from "../auth";
-import { normalizeName, onlyDigits } from "../text";
+import { maskCpf, normalizeName, onlyDigits } from "../text";
 
 export type FamilySummary = {
   id: string;
@@ -81,7 +81,7 @@ export async function findPersonByCpf(cpf: string) {
   });
 }
 
-// Ficha completa. Dados sociais só para quem é da área de CADASTRO.
+// Ficha completa. Dados sociais e CPF inteiro só para quem é da área de CADASTRO.
 export async function getFamily(id: string, user: CurrentUser) {
   const canSeeSocial = hasArea(user, "CADASTRO");
 
@@ -105,6 +105,8 @@ export async function getFamily(id: string, user: CurrentUser) {
       governmentBenefits: null,
       socialNotes: null,
       followUps: [],
+      // Mascarado aqui, no servidor: o CPF inteiro nem chega ao navegador.
+      people: family.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null })),
       canSeeSocial,
     };
   }
