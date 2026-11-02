@@ -111,7 +111,7 @@ Pronto (base commitada na branch `feat/base-cadastro`):
   tokens shadcn em `:root`, marca `brand-*`, destaque `sun-*`, cor por área `area-*` e séries `chart-*`
   (paletas dos gráficos validadas para daltonismo — trocar só revalidando). Use `brand-*`, nunca `emerald-*` direto
 - Painel na página inicial (`src/app/(app)/page.tsx`, dados em [src/lib/data/dashboard.ts](src/lib/data/dashboard.ts)):
-  indicadores, gráficos (só coordenador/admin, nas áreas que coordena), "Precisa de atenção"; atualiza a cada 60s
+  indicadores, gráficos (só coordenador/admin, nas áreas que coordena), "Precisa de atenção"; atualiza a cada 5 min (pausa com a aba escondida; ao voltar, só atualiza se já passou o intervalo)
 - Atendimentos (`/atendimentos/[area]`, área = saude | juridico | beleza; migration 0004): sem fila e sem vagas,
   o voluntário registra depois de atender — família → pessoa (obrigatória) → tipo de serviço → observação livre.
   Tipos por área em `service_types` (sugeridos no `db:seed`; coordenador edita em `/tipos`). A observação é
