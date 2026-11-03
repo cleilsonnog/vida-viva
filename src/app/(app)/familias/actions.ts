@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -58,24 +58,23 @@ export async function quickRegister(
     }
   }
 
-  if (data.confirmNew !== "on") {
-    const duplicates = await findPossibleDuplicates([
-      input.responsible.fullName,
-      ...input.members.map((m) => m.fullName),
-    ]);
-    if (duplicates.length > 0) {
-      return {
-        duplicates,
-        message:
-          "Já existe alguém com esse nome. Confira se não é a mesma família antes de cadastrar.",
-      };
-    }
-  }
-
   const event = await getActiveEvent();
-  let familyId: string;
+  let result: { familyId: string } | { duplicates: NonNullable<QuickRegistrationState>["duplicates"] };
   try {
-    familyId = await db.transaction(async (tx) => {
+    result = await db.transaction(async (tx) => {
+      // Trava global: dois voluntários cadastrando a mesma família ao mesmo tempo passariam
+      // os dois pela checagem de nome. Cadastro é rápido e raro, então a fila não pesa.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('family-register'))`);
+
+      if (data.confirmNew !== "on") {
+        const duplicates = await findPossibleDuplicates(
+          [input.responsible.fullName, ...input.members.map((m) => m.fullName)],
+          tx,
+        );
+        // Sem inserir nada: a transação termina e solta a trava.
+        if (duplicates.length > 0) return { duplicates };
+      }
+
       const [family] = await tx
         .insert(families)
         .values({
@@ -110,7 +109,7 @@ export async function quickRegister(
         { userId: user.id, action: "CREATE", entity: "family", entityId: family.id, details: { quick: true } },
         tx,
       );
-      return family.id;
+      return { familyId: family.id };
     });
   } catch (error) {
     if (isUniqueViolation(error, "people_cpf_unique")) {
@@ -118,6 +117,14 @@ export async function quickRegister(
     }
     throw error;
   }
+
+  if ("duplicates" in result) {
+    return {
+      duplicates: result.duplicates,
+      message: "Já existe alguém com esse nome. Confira se não é a mesma família antes de cadastrar.",
+    };
+  }
+  const { familyId } = result;
 
   revalidatePath("/familias");
   redirect(`/familias/${familyId}/cadastrada`);

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, type Tx } from "@/db";
 import { families, followUps, people } from "@/db/schema";
 import { hasArea, type CurrentUser } from "../auth";
 import { maskCpf, normalizeName, onlyDigits } from "../text";
@@ -57,10 +57,11 @@ export async function searchFamilies(q: string): Promise<FamilySummary[]> {
 }
 
 // Mesmo nome já cadastrado: provável duplicidade.
-export async function findPossibleDuplicates(fullNames: string[]) {
+// Aceita a transação para o cadastro checar já com a trava pegada.
+export async function findPossibleDuplicates(fullNames: string[], conn: Tx | typeof db = db) {
   const names = [...new Set(fullNames.map(normalizeName).filter(Boolean))];
   if (names.length === 0) return [];
-  return db
+  return conn
     .select({
       personId: people.id,
       fullName: people.fullName,
