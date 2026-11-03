@@ -43,8 +43,8 @@ export default function FamilyPage(props: PageProps<"/familias/[id]">) {
   );
 }
 
-async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]">) {
-  const [{ id }, query, user] = await Promise.all([params, searchParams, requireUser()]);
+async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
+  const [{ id }, user] = await Promise.all([params, requireUser()]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const family = await getFamily(id, user);
   if (!family) notFound();
@@ -62,12 +62,6 @@ async function FamilyDetail({ params, searchParams }: PageProps<"/familias/[id]"
 
   return (
     <div className="space-y-6">
-      {query.novo && (
-        <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
-          Cadastro salvo! Anote no cartão da família: <strong>ficha nº {family.code}</strong>.
-        </p>
-      )}
-
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-stone-500">Ficha nº {family.code}</p>

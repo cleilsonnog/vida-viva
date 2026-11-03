@@ -120,7 +120,7 @@ export async function quickRegister(
   }
 
   revalidatePath("/familias");
-  redirect(`/familias/${familyId}?novo=1`);
+  redirect(`/familias/${familyId}/cadastrada`);
 }
 
 export async function updateFamily(
