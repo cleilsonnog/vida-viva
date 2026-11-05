@@ -13,8 +13,9 @@ const pool = new Pool({
   max: 5,
   // Solta conexões ociosas antes da Neon derrubá-las.
   idleTimeoutMillis: 10_000,
-  // Banco suspenso (scale-to-zero) demora a acordar; sem limite a requisição ficaria pendurada.
-  connectionTimeoutMillis: 10_000,
+  // A Neon em scale-to-zero leva alguns segundos para acordar e, somado a várias conexões
+  // TLS abertas ao mesmo tempo, 10 s não bastava. Ainda há limite para não pendurar a requisição.
+  connectionTimeoutMillis: 30_000,
 });
 // A Neon fecha conexões ociosas; sem este listener o erro derruba o processo.
 pool.on("error", (err) => console.error("Erro numa conexão ociosa do Postgres:", err));
