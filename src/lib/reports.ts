@@ -18,7 +18,7 @@ import { AREA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockAre
 import { getStockBalance, listCategories } from "./data/stock";
 import { formatDate, todayIso } from "./text";
 
-// Cada relatório vira { números, tabelas }: a tela e o CSV usam a mesma montagem.
+// Cada relatório vira { números, tabelas }: a tela e a planilha usam a mesma montagem.
 
 export type Cell = string | number;
 export type ReportTable = {
@@ -425,21 +425,10 @@ export async function buildFamiliesReport(
   };
 }
 
-// Tabelas de um relatório em linhas de CSV, uma seção depois da outra.
-export function reportToRows(report: Report): Cell[][] {
-  const out: Cell[][] = [[report.title], [report.subtitle], []];
-  for (const t of report.tiles) out.push([t.label, t.value]);
-  for (const t of report.tables) {
-    out.push([], [t.title], t.columns.map((c) => c.label), ...t.rows);
-    if (t.total && t.rows.length) out.push(t.total);
-  }
-  return out;
-}
-
 export type ReportParams = { evento?: string; de?: string; ate?: string; sem?: string };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-// Lê os filtros da URL (com padrões) e monta o relatório. Usado pela tela e pelo CSV.
+// Lê os filtros da URL (com padrões) e monta o relatório. Usado pela tela e pela planilha.
 export async function resolveReport(user: CurrentUser, type: ReportType, params: ReportParams) {
   const today = todayIso();
   const from = params.de && ISO.test(params.de) ? params.de : `${today.slice(0, 7)}-01`;

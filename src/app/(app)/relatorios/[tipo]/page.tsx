@@ -27,7 +27,7 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
   const data = await resolveReport(user, type, filters);
   if (type === "familias" && !data.report) notFound();
 
-  const csvQuery = new URLSearchParams({
+  const downloadQuery = new URLSearchParams({
     ...(data.from && { de: data.from }),
     ...(data.to && { ate: data.to }),
     ...("eventId" in data && data.eventId && { evento: data.eventId }),
@@ -43,7 +43,7 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
           <>
             {data.report && (
               <a
-                href={`/relatorios/${type}/csv?${csvQuery}`}
+                href={`/relatorios/${type}/planilha?${downloadQuery}`}
                 className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
               >
                 Baixar planilha

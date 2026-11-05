@@ -17,7 +17,7 @@ const DESCRIPTIONS: Record<ReportType, string> = {
 export default function ReportsPage() {
   return (
     <>
-      <PageHeader title="Relatórios" description="Todos podem ser baixados em planilha (CSV)." />
+      <PageHeader title="Relatórios" description="Todos podem ser baixados em planilha do Excel (.xlsx)." />
       <Suspense fallback={<Loading />}>
         <ReportList />
       </Suspense>

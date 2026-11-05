@@ -20,7 +20,7 @@ export const LIMITS = {
   passwordCheck: { limit: 5, windowSeconds: 15 * 60 },
   // Operações pesadas por usuário.
   import: { limit: 20, windowSeconds: 10 * 60 },
-  csv: { limit: 30, windowSeconds: 60 },
+  reportDownload: { limit: 30, windowSeconds: 60 },
 } satisfies Record<string, RateLimit>;
 
 // Já passou do limite? Não conta nada (use `hit` para contar).
