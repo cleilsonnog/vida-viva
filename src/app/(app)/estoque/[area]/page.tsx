@@ -1,3 +1,4 @@
+import { FileDown, Printer } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,6 +56,18 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
             <ButtonLink href={`/estoque/${slug}/doacao`} variant="secondary">
               Registrar doação
             </ButtonLink>
+            <ButtonLink href={`/imprimir/estoque?area=${slug}`} variant="secondary">
+              <Printer className="size-4" aria-hidden />
+              Imprimir
+            </ButtonLink>
+            {/* <a> e não Link: é download de arquivo, não navegação. */}
+            <a
+              href={`/estoque/${slug}/planilha`}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 text-base font-medium text-stone-800 transition-colors hover:bg-stone-50"
+            >
+              <FileDown className="size-4" aria-hidden />
+              Exportar planilha
+            </a>
             {isCoordinator(user, area) && (
               <>
                 {area !== "CESTAS" && (

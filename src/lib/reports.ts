@@ -301,8 +301,9 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
 // Estoque atual
 // ---------------------------------------------------------------------------
 
-export async function buildStockReport(user: CurrentUser): Promise<Report> {
-  const areas = stockAreasFor(user);
+// `only`: exportação da tela do estoque de uma área (quem chama já checou o acesso a ela).
+export async function buildStockReport(user: CurrentUser, only?: StockArea): Promise<Report> {
+  const areas = only ? [only] : stockAreasFor(user);
   const perArea = await Promise.all(
     areas.map(async (area) => ({ area, balance: await getStockBalance(area), categories: await listCategories(area) })),
   );
@@ -323,7 +324,7 @@ export async function buildStockReport(user: CurrentUser): Promise<Report> {
   }
 
   return {
-    title: REPORT_TYPES.estoque,
+    title: only ? `Estoque — ${AREA_LABELS[only]}` : REPORT_TYPES.estoque,
     subtitle: `Posição de ${formatDate(new Date())}`,
     tiles: [
       { label: "Itens em estoque", value: sum(detail, 3) },

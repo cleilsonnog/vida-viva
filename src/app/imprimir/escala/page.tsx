@@ -7,7 +7,7 @@ import { AREA_LABELS, AREAS, areaSlug, parseArea } from "@/lib/constants";
 import { coverage, eventWindow, listSchedule, summarize } from "@/lib/data/schedule";
 import { formatDate, formatPhone, formatTimeRange } from "@/lib/text";
 import { resolveEvent } from "../../(app)/escala/shared";
-import { PrintButton } from "./print-button";
+import { PrintButton } from "@/components/print-button";
 
 export const metadata: Metadata = { title: "Imprimir escala" };
 
