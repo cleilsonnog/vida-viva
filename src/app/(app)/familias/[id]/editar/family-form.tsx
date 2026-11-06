@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { BenefitsField } from "@/components/benefits-field";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
 import { HOUSING_LABELS, INCOME_LABELS } from "@/lib/constants";
 import { updateFamily } from "../../actions";
@@ -72,15 +73,7 @@ export function FamilyForm({ family }: { family: Family }) {
               defaultValue={family.housing ?? ""}
             />
           </Field>
-          <Field
-            label="Benefícios do governo"
-            htmlFor="governmentBenefits"
-            hint="Ex.: Bolsa Família, BPC"
-            errors={e.governmentBenefits}
-            className="sm:col-span-2"
-          >
-            <Input id="governmentBenefits" name="governmentBenefits" defaultValue={family.governmentBenefits ?? ""} />
-          </Field>
+          <BenefitsField defaultValue={family.governmentBenefits} errors={e} className="sm:col-span-2" />
           <Field label="Observações sociais" htmlFor="socialNotes" errors={e.socialNotes} className="sm:col-span-2">
             <Textarea id="socialNotes" name="socialNotes" rows={5} defaultValue={family.socialNotes ?? ""} />
           </Field>

@@ -14,7 +14,7 @@ export default function FamiliesPage({ searchParams }: PageProps<"/familias">) {
       <PageHeader
         title="Famílias"
         description="Busque por nome, CPF, telefone ou número da ficha."
-        actions={<ButtonLink href="/familias/nova">Cadastro rápido</ButtonLink>}
+        actions={<ButtonLink href="/familias/nova">Novo cadastro</ButtonLink>}
       />
       <Suspense fallback={<Loading />}>
         <Results searchParams={searchParams} />
@@ -45,7 +45,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
         <p className="py-6 text-center text-stone-600">
           Nenhuma família encontrada.{" "}
           <Link href="/familias/nova" className="text-brand-800 underline">
-            Fazer cadastro rápido
+            Fazer cadastro
           </Link>
         </p>
       ) : (
@@ -63,7 +63,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
                     {f.neighborhood && ` · ${f.neighborhood}`}
                   </p>
                 </div>
-                {f.status === "RAPIDO" && <Badge tone="amber">Completar cadastro</Badge>}
+                {f.status === "RAPIDO" && <Badge tone="amber">Ficha incompleta</Badge>}
               </Link>
             </li>
           ))}

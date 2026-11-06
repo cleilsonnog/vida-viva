@@ -66,7 +66,7 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     href: "/familias",
     links: [
       { label: "Buscar família", path: "/familias" },
-      { label: "Cadastro rápido", path: "/familias/nova" },
+      { label: "Novo cadastro", path: "/familias/nova" },
       { label: "Programa de cestas", path: "/programa-cestas" },
     ],
   },
@@ -174,12 +174,12 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              tooltip="Cadastro rápido"
+              tooltip="Cadastro"
               className="bg-sun-600 font-medium text-white hover:bg-sun-700 hover:text-white active:bg-sun-700 active:text-white"
             >
               <Link href="/familias/nova">
                 <UserPlus />
-                <span>Cadastro rápido</span>
+                <span>Cadastro</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

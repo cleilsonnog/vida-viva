@@ -293,7 +293,7 @@ async function Attention({ user, areas }: { user: CurrentUser; areas: StockArea[
   }
   if (isCoordinator(user, "CADASTRO")) {
     const [quick, without] = await Promise.all([countQuickRegistrations(), countFamiliesWithoutService()]);
-    if (quick) items.push({ href: "/familias", text: `${quick} cadastros rápidos para completar` });
+    if (quick) items.push({ href: "/familias", text: quick === 1 ? "1 ficha incompleta" : `${quick} fichas incompletas` });
     if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
   }
   // Escala do evento ativo: setores que o usuário coordena e ainda têm posto descoberto.

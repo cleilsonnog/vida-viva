@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { BENEFIT_KEYS } from "@/lib/benefits";
 import {
   AGE_GROUPS,
   AREA_ROLES,
@@ -76,6 +77,16 @@ function checkTimeRange(v: { startTime: string | null; endTime: string | null },
   }
 }
 
+// Benefícios: caixas marcadas (uma ou várias, o FormData manda string ou lista) + "Outro" livre.
+// A action junta tudo com joinBenefits antes de gravar.
+const benefitFields = {
+  benefits: z.preprocess(
+    (v) => (v == null || v === "" ? [] : Array.isArray(v) ? v : [v]),
+    z.array(z.enum(BENEFIT_KEYS)),
+  ),
+  benefitsOther: optionalText(120),
+};
+
 export const loginSchema = z.object({
   email: z.email("E-mail inválido").trim().toLowerCase(),
   password: z.string().min(1, "Informe a senha").max(200, "Senha muito longa"),
@@ -94,22 +105,38 @@ export const personSchema = z.object({
 });
 export type PersonInput = z.infer<typeof personSchema>;
 
-// Membro no cadastro rápido: só o necessário para a loja e o Kids.
-export const quickMemberSchema = personSchema.pick({
+export const REGISTRATION_MODES = ["RAPIDO", "COMPLETO"] as const;
+
+const sizes = { shirtSize: true, pantsSize: true, shoeSize: true } as const;
+
+// Pessoa no cadastro. CPF de membro e tamanhos só valem no modo completo (a action descarta no rápido).
+export const registrationMemberSchema = personSchema.pick({
   fullName: true,
+  cpf: true,
   birthDate: true,
   gender: true,
   relationship: true,
+  ...sizes,
 });
 
-export const quickRegistrationSchema = z.object({
-  responsible: personSchema.pick({ fullName: true, cpf: true, birthDate: true, gender: true }),
+// Um schema para os dois modos: os campos da ficha completa são todos opcionais.
+export const registrationSchema = z.object({
+  mode: z.enum(REGISTRATION_MODES).default("RAPIDO"),
+  responsible: personSchema.pick({ fullName: true, cpf: true, birthDate: true, gender: true, ...sizes }),
   phone,
   neighborhood: optionalText(80),
+  street: optionalText(120),
+  number: optionalText(20),
+  city: optionalText(80),
+  reference: optionalText(200),
+  incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
+  housing: optionalEnum(HOUSING),
+  ...benefitFields,
+  socialNotes: optionalText(2000),
   consent: z.literal(true, { error: "É preciso registrar o consentimento" }),
-  members: z.array(quickMemberSchema).max(20, "Máximo de 20 membros"),
+  members: z.array(registrationMemberSchema).max(20, "Máximo de 20 membros"),
 });
-export type QuickRegistrationInput = z.infer<typeof quickRegistrationSchema>;
+export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 export const familySchema = z.object({
   phone,
@@ -120,7 +147,7 @@ export const familySchema = z.object({
   reference: optionalText(200),
   incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
   housing: optionalEnum(HOUSING),
-  governmentBenefits: optionalText(200),
+  ...benefitFields,
   socialNotes: optionalText(2000),
   markComplete: checkbox,
 });

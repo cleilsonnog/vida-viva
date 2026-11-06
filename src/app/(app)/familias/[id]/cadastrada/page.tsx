@@ -8,7 +8,7 @@ import { getFamily } from "@/lib/data/families";
 
 export const metadata: Metadata = { title: "Família cadastrada" };
 
-// Logo após o cadastro rápido: o número da ficha em destaque para anotar no cartão.
+// Logo após o cadastro: o número da ficha em destaque para anotar no cartão.
 export default function FamilyCreatedPage(props: PageProps<"/familias/[id]/cadastrada">) {
   return (
     <Suspense fallback={<Loading />}>

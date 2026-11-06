@@ -68,9 +68,9 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
           <h1 className="text-2xl font-semibold">{responsible?.fullName ?? "Família sem responsável"}</h1>
           <div className="mt-1 flex gap-2">
             {family.status === "RAPIDO" ? (
-              <Badge tone="amber">Cadastro rápido — completar</Badge>
+              <Badge tone="amber">Ficha incompleta — completar</Badge>
             ) : (
-              <Badge tone="emerald">Cadastro completo</Badge>
+              <Badge tone="emerald">Ficha completa</Badge>
             )}
           </div>
         </div>

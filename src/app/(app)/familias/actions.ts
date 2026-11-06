@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { families, followUps, people } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { joinBenefits } from "@/lib/benefits";
 import { hasArea, requireArea, requireUser } from "@/lib/auth";
 import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
@@ -17,13 +18,13 @@ import {
   fieldErrors,
   followUpSchema,
   personSchema,
-  quickRegistrationSchema,
+  registrationSchema,
   type FormState,
 } from "@/lib/validations";
 
 const CPF_TAKEN = "Este CPF já está cadastrado em outra ficha.";
 
-export type QuickRegistrationState =
+export type RegistrationState =
   | (NonNullable<FormState> & {
       duplicates?: { fullName: string; birthDate: string | null; familyId: string; familyCode: number }[];
       existingFamilyId?: string;
@@ -31,13 +32,14 @@ export type QuickRegistrationState =
   | undefined;
 
 // Qualquer voluntário logado pode fazer o cadastro rápido (chegou alguém novo na loja, no Kids...).
-export async function quickRegister(
-  _state: QuickRegistrationState,
+// O completo grava dados sociais, então fica com a área de CADASTRO, como a edição da ficha.
+export async function registerFamily(
+  _state: RegistrationState,
   formData: FormData,
-): Promise<QuickRegistrationState> {
+): Promise<RegistrationState> {
   const user = await requireUser();
   const data = formToObject(formData);
-  const parsed = quickRegistrationSchema.safeParse({
+  const parsed = registrationSchema.safeParse({
     ...data,
     consent: data.consent === "on",
     members: data.members ?? [],
@@ -46,20 +48,51 @@ export async function quickRegister(
     return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
   }
   const input = parsed.data;
+  const complete = input.mode === "COMPLETO";
+  if (complete && !hasArea(user, "CADASTRO")) {
+    return { message: "O cadastro completo é feito pela equipe de cadastro. Use o rápido." };
+  }
 
-  if (input.responsible.cpf) {
-    const existing = await findPersonByCpf(input.responsible.cpf);
-    if (existing) {
-      return {
-        errors: { "responsible.cpf": [CPF_TAKEN] },
-        message: `${existing.fullName} já tem ficha.`,
-        existingFamilyId: existing.familyId,
-      };
-    }
+  // No rápido, os campos escondidos da ficha completa podem ter vindo preenchidos: ficam de fora.
+  const { fullName, cpf, birthDate, gender } = input.responsible;
+  const responsible = complete ? input.responsible : { fullName, cpf, birthDate, gender };
+  const members = input.members.map(({ cpf, shirtSize, pantsSize, shoeSize, ...basics }) =>
+    complete ? { ...basics, cpf, shirtSize, pantsSize, shoeSize } : basics,
+  );
+  const extra = complete
+    ? {
+        street: input.street,
+        number: input.number,
+        city: input.city,
+        reference: input.reference,
+        incomeRange: input.incomeRange,
+        housing: input.housing,
+        governmentBenefits: joinBenefits(input.benefits, input.benefitsOther),
+        socialNotes: input.socialNotes,
+      }
+    : {};
+
+  const cpfs = [
+    { path: "responsible.cpf", cpf: input.responsible.cpf },
+    ...members.map((m, i) => ({ path: `members.${i}.cpf`, cpf: "cpf" in m ? m.cpf : null })),
+  ].filter((c): c is { path: string; cpf: string } => !!c.cpf);
+  const seen = new Set<string>();
+  for (const c of cpfs) {
+    if (seen.has(c.cpf)) return { errors: { [c.path]: ["CPF repetido nesta ficha."] } };
+    seen.add(c.cpf);
+  }
+  const existing = await Promise.all(cpfs.map((c) => findPersonByCpf(c.cpf)));
+  const taken = existing.findIndex(Boolean);
+  if (taken >= 0) {
+    return {
+      errors: { [cpfs[taken].path]: [CPF_TAKEN] },
+      message: `${existing[taken]!.fullName} já tem ficha.`,
+      existingFamilyId: existing[taken]!.familyId,
+    };
   }
 
   const event = await getActiveEvent();
-  let result: { familyId: string } | { duplicates: NonNullable<QuickRegistrationState>["duplicates"] };
+  let result: { familyId: string } | { duplicates: NonNullable<RegistrationState>["duplicates"] };
   try {
     result = await db.transaction(async (tx) => {
       // Trava global: dois voluntários cadastrando a mesma família ao mesmo tempo passariam
@@ -68,7 +101,7 @@ export async function quickRegister(
 
       if (data.confirmNew !== "on") {
         const duplicates = await findPossibleDuplicates(
-          [input.responsible.fullName, ...input.members.map((m) => m.fullName)],
+          [input.responsible.fullName, ...members.map((m) => m.fullName)],
           tx,
         );
         // Sem inserir nada: a transação termina e solta a trava.
@@ -78,9 +111,10 @@ export async function quickRegister(
       const [family] = await tx
         .insert(families)
         .values({
-          status: "RAPIDO",
+          status: complete ? "COMPLETO" : "RAPIDO",
           phone: input.phone,
           neighborhood: input.neighborhood,
+          ...extra,
           consentAt: new Date(),
           consentVersion: CONSENT_VERSION,
           consentCollectedBy: user.id,
@@ -91,13 +125,13 @@ export async function quickRegister(
 
       await tx.insert(people).values([
         {
-          ...input.responsible,
+          ...responsible,
           familyId: family.id,
-          searchName: normalizeName(input.responsible.fullName),
+          searchName: normalizeName(responsible.fullName),
           relationship: "RESPONSAVEL",
           isResponsible: true,
         },
-        ...input.members.map((m) => ({
+        ...members.map((m) => ({
           ...m,
           familyId: family.id,
           searchName: normalizeName(m.fullName),
@@ -106,14 +140,17 @@ export async function quickRegister(
       ]);
 
       await audit(
-        { userId: user.id, action: "CREATE", entity: "family", entityId: family.id, details: { quick: true } },
+        { userId: user.id, action: "CREATE", entity: "family", entityId: family.id, details: { quick: !complete } },
         tx,
       );
       return { familyId: family.id };
     });
   } catch (error) {
+    // Outro cadastro gravou o mesmo CPF entre a checagem e o insert.
     if (isUniqueViolation(error, "people_cpf_unique")) {
-      return { errors: { "responsible.cpf": [CPF_TAKEN] } };
+      return cpfs.length === 1
+        ? { errors: { [cpfs[0].path]: [CPF_TAKEN] } }
+        : { message: `${CPF_TAKEN} Confira os CPFs informados.` };
     }
     throw error;
   }
@@ -139,11 +176,15 @@ export async function updateFamily(
   const parsed = familySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  const { markComplete, ...values } = parsed.data;
+  const { markComplete, benefits, benefitsOther, ...values } = parsed.data;
   await db.transaction(async (tx) => {
     await tx
       .update(families)
-      .set({ ...values, ...(markComplete && { status: "COMPLETO" as const }) })
+      .set({
+        ...values,
+        governmentBenefits: joinBenefits(benefits, benefitsOther),
+        ...(markComplete && { status: "COMPLETO" as const }),
+      })
       .where(eq(families.id, familyId));
     await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId }, tx);
   });

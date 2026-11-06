@@ -3,24 +3,66 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
-import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
+import { BenefitsField } from "@/components/benefits-field";
+import { Button, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
+import { GENDER_LABELS, HOUSING_LABELS, INCOME_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/text";
-import { quickRegister } from "../actions";
+import { cn } from "@/lib/utils";
+import { registerFamily } from "../actions";
 
 const memberRelationships = Object.fromEntries(
   Object.entries(RELATIONSHIP_LABELS).filter(([k]) => k !== "RESPONSAVEL"),
 );
 
+type Mode = "RAPIDO" | "COMPLETO";
+
 let nextKey = 0;
 
-export function QuickRegistrationForm() {
-  const [state, action, pending] = useActionState(quickRegister, undefined);
+// Os campos do modo completo ficam só escondidos (não desmontados): trocar de modo não apaga o que já
+// foi digitado. No rápido, a action descarta esses campos.
+export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
+  const [state, action, pending] = useActionState(registerFamily, undefined);
   const [members, setMembers] = useState<number[]>([]);
+  const [mode, setMode] = useState<Mode>("RAPIDO");
+  const complete = canComplete && mode === "COMPLETO";
   const errors = state?.errors ?? {};
 
   return (
     <ActionForm action={action} className="space-y-4">
+      <input type="hidden" name="mode" value={complete ? "COMPLETO" : "RAPIDO"} />
+
+      {canComplete && (
+        <Card className="space-y-2">
+          <div role="radiogroup" aria-label="Tipo de cadastro" className="grid grid-cols-2 gap-1 rounded-lg bg-stone-100 p-1">
+            {(
+              [
+                ["RAPIDO", "Rápido"],
+                ["COMPLETO", "Completo"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mode === value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  "min-h-11 rounded-md text-sm font-medium transition-colors",
+                  mode === value ? "bg-white text-brand-800 shadow-sm" : "text-stone-600 hover:text-stone-900",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-stone-600">
+            {complete
+              ? "Endereço, situação social, CPF e tamanhos de todos. A ficha já fica completa."
+              : "Só o essencial para atender hoje. A ficha fica para completar depois."}
+          </p>
+        </Card>
+      )}
+
       <Card className="space-y-4">
         <h2 className="text-lg font-medium">Responsável</h2>
         <Field label="Nome completo" htmlFor="r-name" errors={errors["responsible.fullName"]}>
@@ -48,7 +90,47 @@ export function QuickRegistrationForm() {
             <Input id="neighborhood" name="neighborhood" />
           </Field>
         </div>
+        <SizeFields prefix="responsible" idPrefix="r" errors={errors} hidden={!complete} />
       </Card>
+
+      {canComplete && (
+        <div hidden={!complete} className="space-y-4">
+          <Card className="space-y-4">
+            <h2 className="text-lg font-medium">Endereço</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Rua" htmlFor="street" errors={errors.street}>
+                <Input id="street" name="street" />
+              </Field>
+              <Field label="Número" htmlFor="number" errors={errors.number}>
+                <Input id="number" name="number" />
+              </Field>
+              <Field label="Cidade" htmlFor="city" errors={errors.city}>
+                <Input id="city" name="city" />
+              </Field>
+              <Field label="Ponto de referência" htmlFor="reference" errors={errors.reference}>
+                <Input id="reference" name="reference" />
+              </Field>
+            </div>
+          </Card>
+
+          <Card className="space-y-4">
+            <h2 className="text-lg font-medium">Situação social</h2>
+            <p className="text-sm text-stone-600">Visível apenas para a equipe de cadastro e acompanhamento.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Renda familiar" htmlFor="incomeRange">
+                <Select id="incomeRange" name="incomeRange" options={INCOME_LABELS} defaultValue="NAO_INFORMADO" />
+              </Field>
+              <Field label="Moradia" htmlFor="housing">
+                <Select id="housing" name="housing" options={HOUSING_LABELS} placeholder="—" />
+              </Field>
+              <BenefitsField errors={errors} className="sm:col-span-2" />
+              <Field label="Observações sociais" htmlFor="socialNotes" errors={errors.socialNotes} className="sm:col-span-2">
+                <Textarea id="socialNotes" name="socialNotes" rows={4} />
+              </Field>
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Card className="space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -97,6 +179,14 @@ export function QuickRegistrationForm() {
                 />
               </Field>
             </div>
+            {canComplete && (
+              <div hidden={!complete} className="space-y-3">
+                <Field label="CPF" htmlFor={`m${key}-cpf`} errors={errors[`members.${i}.cpf`]}>
+                  <Input id={`m${key}-cpf`} name={`members.${i}.cpf`} inputMode="numeric" autoComplete="off" />
+                </Field>
+                <SizeFields prefix={`members.${i}`} idPrefix={`m${key}`} errors={errors} />
+              </div>
+            )}
           </fieldset>
         ))}
       </Card>
@@ -147,5 +237,31 @@ export function QuickRegistrationForm() {
         {pending ? "Salvando…" : "Salvar cadastro"}
       </Button>
     </ActionForm>
+  );
+}
+
+function SizeFields({
+  prefix,
+  idPrefix,
+  errors,
+  hidden,
+}: {
+  prefix: string;
+  idPrefix: string;
+  errors: Record<string, string[] | undefined>;
+  hidden?: boolean;
+}) {
+  return (
+    <div hidden={hidden} className="grid grid-cols-3 gap-3">
+      <Field label="Camisa" htmlFor={`${idPrefix}-shirt`} errors={errors[`${prefix}.shirtSize`]}>
+        <Input id={`${idPrefix}-shirt`} name={`${prefix}.shirtSize`} placeholder="M, 8…" />
+      </Field>
+      <Field label="Calça" htmlFor={`${idPrefix}-pants`} errors={errors[`${prefix}.pantsSize`]}>
+        <Input id={`${idPrefix}-pants`} name={`${prefix}.pantsSize`} placeholder="42, 10…" />
+      </Field>
+      <Field label="Calçado" htmlFor={`${idPrefix}-shoe`} errors={errors[`${prefix}.shoeSize`]}>
+        <Input id={`${idPrefix}-shoe`} name={`${prefix}.shoeSize`} inputMode="numeric" placeholder="37" />
+      </Field>
+    </div>
   );
 }
