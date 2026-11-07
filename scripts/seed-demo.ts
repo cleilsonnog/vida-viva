@@ -100,6 +100,7 @@ async function clear() {
       await tx.delete(schema.donationBatches).where(inArray(schema.donationBatches.userId, demoUsers));
       await tx.delete(schema.followUps).where(inArray(schema.followUps.userId, demoUsers));
       await tx.delete(schema.services).where(inArray(schema.services.userId, demoUsers));
+      await tx.delete(schema.surveyResponses).where(inArray(schema.surveyResponses.userId, demoUsers));
       if (families.length) await tx.delete(schema.families).where(inArray(schema.families.id, families));
       // Escalados por um voluntário de demonstração (em qualquer evento) também saem.
       await tx.delete(schema.volunteerAssignments).where(inArray(schema.volunteerAssignments.createdBy, demoUsers));
@@ -126,6 +127,96 @@ async function clear() {
       .where(inArray(schema.categories.name, Object.keys(MIN_STOCK)));
   });
   console.log("Dados de demonstração apagados.");
+}
+
+// --- Pesquisa de satisfação --------------------------------------------------
+// Respostas fictícias com proporções plausíveis: nota alta na maioria, espera longa puxa a nota para baixo.
+const weighted = <T extends string>(table: [T, number][]): T => {
+  let r = rand() * table.reduce((s, [, w]) => s + w, 0);
+  for (const [v, w] of table) if ((r -= w) < 0) return v;
+  return table[table.length - 1][0];
+};
+const IMPACTS = [
+  "Esperança. Saber que alguém se importa com a gente.",
+  "Roupa para os meus filhos irem para a escola.",
+  "Fui muito bem recebida, me senti em casa.",
+  "Ajudou muito neste mês difícil.",
+  "Consegui orientação para o benefício da minha mãe.",
+  "As crianças amaram o espaço Kids.",
+  "Um dia de alegria para toda a família.",
+  "A cesta veio na hora certa.",
+  "Fiz amizades e conheci a igreja.",
+  "Me senti valorizada com o corte de cabelo.",
+  "Dignidade.",
+  "Paz no coração.",
+  "Aprendi sobre meus direitos.",
+  "Agora sei onde procurar ajuda.",
+];
+
+function surveyRows(eventId: string, date: string, count: number, appliers: string[], returning: boolean) {
+  return Array.from({ length: count }, () => {
+    const wait = chance(0.06) ? null : weighted<"RAPIDA" | "NORMAL" | "DEMORADA">([["RAPIDA", 40], ["NORMAL", 45], ["DEMORADA", 15]]);
+    const rating = chance(0.04)
+      ? null
+      : Number(
+          wait === "DEMORADA"
+            ? weighted([["5", 25], ["4", 35], ["3", 25], ["2", 10], ["1", 5]])
+            : weighted([["5", 60], ["4", 28], ["3", 9], ["2", 2], ["1", 1]]),
+        );
+    const happy = rating === null || rating >= 4;
+    const yesNo = () =>
+      chance(0.05) ? null : happy ? weighted([["SIM", 90], ["TALVEZ", 9], ["NAO", 1]]) : weighted([["SIM", 45], ["TALVEZ", 40], ["NAO", 15]]);
+    const howMany = Number(weighted([["1", 45], ["2", 40], ["3", 15]]));
+    const helped = [
+      ...new Set(
+        Array.from({ length: howMany }, () =>
+          weighted([["ROUPAS", 35], ["CESTAS", 20], ["KIDS", 18], ["SAUDE", 12], ["BELEZA", 10], ["JURIDICO", 5]]),
+        ),
+      ),
+    ];
+    return {
+      eventId,
+      heardFrom: chance(0.05)
+        ? null
+        : weighted([["IGREJA", 32], ["AMIGO", 26], ["REDES", 16], ["ESCOLA_SAUDE", 10], ["JA_PARTICIPOU", returning ? 18 : 4], ["OUTRO", 4]]),
+      ageRange: chance(0.07) ? null : weighted([["ATE_17", 6], ["18_29", 20], ["30_44", 36], ["45_59", 24], ["60_MAIS", 14]]),
+      rating,
+      helped: chance(0.06) ? [] : helped,
+      wait,
+      wouldReturn: yesNo(),
+      wouldRecommend: yesNo(),
+      impact: chance(0.45) ? pick(IMPACTS) : null,
+      userId: pick(appliers),
+      createdAt: at(date, int(10, 14)),
+    };
+  });
+}
+
+// `--pesquisa`: só acrescenta as respostas a uma demonstração que já existe (sem recriar o resto).
+async function addSurveyOnly() {
+  const users_ = await db.select({ id: schema.users.id }).from(schema.users).where(like(schema.users.email, `%${DOMAIN}`));
+  const events_ = await db
+    .select({ id: schema.events.id, name: schema.events.name, date: schema.events.date })
+    .from(schema.events)
+    .where(like(schema.events.name, `%${EVENT_TAG}`));
+  const oct = events_.find((e) => e.name.includes("Outubro"));
+  const nov = events_.find((e) => e.name.includes("Novembro"));
+  if (!users_.length || !oct || !nov) {
+    console.log("Não há demonstração. Rode `npm run db:demo` (já inclui a pesquisa).");
+    return;
+  }
+  const ids = users_.map((u) => u.id);
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.surveyResponses)
+    .where(inArray(schema.surveyResponses.userId, ids));
+  if (n > 0) {
+    console.log(`A demonstração já tem ${n} respostas de pesquisa.`);
+    return;
+  }
+  const rows = [...surveyRows(oct.id, oct.date, 46, ids, false), ...surveyRows(nov.id, nov.date, 31, ids, true)];
+  await db.insert(schema.surveyResponses).values(rows);
+  console.log(`Pesquisa: ${rows.length} respostas (outubro e novembro).`);
 }
 
 async function populate() {
@@ -564,6 +655,13 @@ async function populate() {
       const minStock = side_ === "abaixo" ? total + 10 : Math.max(1, Math.floor(total / 2));
       await tx.update(schema.categories).set({ minStock }).where(eq(schema.categories.name, name));
     }
+
+    // Por último: o sorteio da pesquisa não altera o dos dados acima.
+    const appliers = Object.values(U);
+    await tx.insert(schema.surveyResponses).values([
+      ...surveyRows(oct.id, octDate, 46, appliers, false),
+      ...surveyRows(nov.id, today, 31, appliers, true),
+    ]);
   });
 
   const totalItems = lines.reduce((s, l) => s + l.quantity, 0);
@@ -572,7 +670,7 @@ async function populate() {
   console.log("Evento ativo agora: Ação Vida Viva — Novembro (demo).");
 }
 
-(process.argv.includes("--apagar") ? clear() : populate())
+(process.argv.includes("--apagar") ? clear() : process.argv.includes("--pesquisa") ? addSurveyOnly() : populate())
   .catch((error) => {
     console.error(error);
     process.exitCode = 1;

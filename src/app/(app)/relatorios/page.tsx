@@ -12,6 +12,7 @@ const DESCRIPTIONS: Record<ReportType, string> = {
   periodo: "Entradas, entregas, doados e descartes entre duas datas. Para prestar contas.",
   estoque: "Saldo por categoria e variante, com o que está abaixo do mínimo.",
   familias: "O que cada família recebeu no período e quem ficou sem atendimento.",
+  satisfacao: "Respostas da pesquisa por evento: nota média, cada pergunta e as frases das pessoas.",
 };
 
 export default function ReportsPage() {

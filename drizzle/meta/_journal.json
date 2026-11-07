@@ -64,6 +64,13 @@
       "when": 1793631619847,
       "tag": "0008_horario_por_pessoa",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794008118838,
+      "tag": "0009_pesquisa_satisfacao",
+      "breakpoints": true
     }
   ]
 }

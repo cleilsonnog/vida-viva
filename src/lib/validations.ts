@@ -1,6 +1,15 @@
 import * as z from "zod";
 import { BENEFIT_KEYS } from "@/lib/benefits";
 import {
+  keysOf,
+  SURVEY_AGE,
+  SURVEY_HEARD_FROM,
+  SURVEY_HELPED,
+  SURVEY_RATING,
+  SURVEY_WAIT,
+  SURVEY_YES_NO,
+} from "@/lib/survey";
+import {
   AGE_GROUPS,
   AREA_ROLES,
   AREAS,
@@ -358,3 +367,29 @@ export function fieldErrors(error: z.ZodError): FieldErrors {
   }
   return result;
 }
+
+// Pesquisa de satisfação: tudo opcional (a pessoa pode pular perguntas), mas não salva resposta vazia.
+const surveyChoice = <T extends Record<string, string>>(o: T) =>
+  z
+    .union([z.enum(keysOf(o)), z.literal("")])
+    .nullish()
+    .transform((v) => v || null);
+
+export const surveySchema = z
+  .object({
+    heardFrom: surveyChoice(SURVEY_HEARD_FROM),
+    ageRange: surveyChoice(SURVEY_AGE),
+    rating: surveyChoice(SURVEY_RATING).transform((v) => (v ? Number(v) : null)),
+    helped: z.preprocess(
+      (v) => (v == null || v === "" ? [] : Array.isArray(v) ? v : [v]),
+      z.array(z.enum(keysOf(SURVEY_HELPED))),
+    ),
+    wait: surveyChoice(SURVEY_WAIT),
+    wouldReturn: surveyChoice(SURVEY_YES_NO),
+    wouldRecommend: surveyChoice(SURVEY_YES_NO),
+    impact: optionalText(500),
+  })
+  .refine(
+    (v) => Object.values(v).some((x) => (Array.isArray(x) ? x.length > 0 : x !== null)),
+    "Nenhuma pergunta respondida.",
+  );

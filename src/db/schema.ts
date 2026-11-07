@@ -494,6 +494,36 @@ export const rateLimits = pgTable("rate_limits", {
 });
 
 // ---------------------------------------------------------------------------
+// Pesquisa de satisfação: anônima (nada liga a resposta a uma família ou pessoa). As opções ficam em
+// src/lib/survey.ts como texto, para mudar rótulos sem migration. Todas opcionais: a pessoa pode pular.
+// ---------------------------------------------------------------------------
+
+export const surveyResponses = pgTable(
+  "survey_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    heardFrom: text("heard_from"),
+    ageRange: text("age_range"),
+    rating: integer("rating"),
+    helped: text("helped").array().notNull().default(sql`'{}'::text[]`),
+    wait: text("wait"),
+    wouldReturn: text("would_return"),
+    wouldRecommend: text("would_recommend"),
+    impact: text("impact"),
+    // Quem aplicou (voluntário), não quem respondeu.
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("survey_responses_event_idx").on(t.eventId),
+    check("survey_responses_rating_check", sql`${t.rating} between 1 and 5`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Auditoria (LGPD): quem fez o quê
 // ---------------------------------------------------------------------------
 

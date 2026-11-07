@@ -49,6 +49,11 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
                 Baixar planilha
               </a>
             )}
+            {data.report && (
+              <ButtonLink href={`/imprimir/relatorio?tipo=${type}&${downloadQuery}`} variant="secondary">
+                Imprimir
+              </ButtonLink>
+            )}
             <ButtonLink href="/relatorios" variant="secondary">
               Outros relatórios
             </ButtonLink>
@@ -59,15 +64,18 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
       {type !== "estoque" && (
         <Card>
           <form className="flex flex-wrap items-end gap-3">
-            {type === "evento" && "events" in data ? (
+            {(type === "evento" || type === "satisfacao") && "events" in data ? (
               <Field label="Evento" htmlFor="evento" className="min-w-64 flex-1">
                 <Select
                   id="evento"
                   name="evento"
                   defaultValue={data.eventId}
-                  options={Object.fromEntries(
-                    (data.events ?? []).map((e) => [e.id, `${e.name} — ${formatDate(e.date)}${e.active ? " (ativo)" : ""}`]),
-                  )}
+                  options={{
+                    ...Object.fromEntries(
+                      (data.events ?? []).map((e) => [e.id, `${e.name} — ${formatDate(e.date)}${e.active ? " (ativo)" : ""}`]),
+                    ),
+                    ...(type === "satisfacao" && { sem: "Sem evento" }),
+                  }}
                 />
               </Field>
             ) : (
@@ -154,7 +162,7 @@ function ReportBody({ report }: { report: Report }) {
                             v === "Acabando" ? "font-medium text-amber-800" : ""
                           }`}
                         >
-                          {fmt(v)}
+                          {t.bar === j && typeof v === "number" ? <PercentBar value={v} /> : fmt(v)}
                         </td>
                       ))}
                     </tr>
@@ -177,5 +185,17 @@ function ReportBody({ report }: { report: Report }) {
         </section>
       ))}
     </>
+  );
+}
+
+// Barra fina de uma cor (chart-1) com o número escrito ao lado: a cor nunca carrega o valor sozinha.
+function PercentBar({ value }: { value: number }) {
+  return (
+    <span className="flex items-center justify-end gap-2">
+      <span className="hidden h-2 w-32 overflow-hidden rounded-full bg-stone-100 sm:block" aria-hidden>
+        <span className="block h-full rounded-r bg-chart-1" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+      </span>
+      <span className="w-10 tabular-nums">{value}%</span>
+    </span>
   );
 }

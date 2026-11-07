@@ -8,6 +8,7 @@ import {
   ClipboardList,
   KeyRound,
   LayoutDashboard,
+  MessageSquareHeart,
   LogOut,
   MonitorSmartphone,
   Puzzle,
@@ -138,6 +139,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
     { label: "Painel", href: "/", icon: LayoutDashboard },
     { label: "Famílias", href: "/familias", icon: Users },
     ...(user.areas.length > 0 || user.isAdmin ? [{ label: "Escala", href: "/escala", icon: CalendarCheck }] : []),
+    { label: "Pesquisa", href: "/pesquisa", icon: MessageSquareHeart },
     ...(user.canSeeReports ? [{ label: "Relatórios", href: "/relatorios", icon: ChartColumn }] : []),
   ];
   const admin = [

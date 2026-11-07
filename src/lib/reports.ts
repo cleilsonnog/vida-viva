@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   categories,
@@ -12,10 +12,12 @@ import {
   services,
   serviceTypes,
   stockMovements,
+  surveyResponses,
 } from "@/db/schema";
 import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
 import { AREA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
 import { getStockBalance, listCategories } from "./data/stock";
+import { SURVEY_AGE, SURVEY_HEARD_FROM, SURVEY_HELPED, SURVEY_RATING, SURVEY_WAIT, SURVEY_YES_NO } from "./survey";
 import { formatDate, todayIso } from "./text";
 
 // Cada relatório vira { números, tabelas }: a tela e a planilha usam a mesma montagem.
@@ -27,6 +29,8 @@ export type ReportTable = {
   rows: Cell[][];
   total?: Cell[];
   empty?: string;
+  // Coluna de porcentagem (0–100) que a tela desenha também como barra. A planilha ignora.
+  bar?: number;
 };
 export type Report = { title: string; subtitle: string; tiles: { label: string; value: number }[]; tables: ReportTable[] };
 
@@ -35,6 +39,7 @@ export const REPORT_TYPES = {
   periodo: "Movimentação por período",
   estoque: "Estoque atual",
   familias: "Por família",
+  satisfacao: "Pesquisa de satisfação",
 } as const;
 export type ReportType = keyof typeof REPORT_TYPES;
 
@@ -426,6 +431,82 @@ export async function buildFamiliesReport(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Pesquisa de satisfação: contagem por resposta (com "Não respondeu") e as frases livres.
+// Poucas centenas de respostas por evento: soma em memória, sem SQL de agregação.
+
+export async function buildSurveyReport(
+  eventId: string,
+  list: Awaited<ReturnType<typeof listReportEvents>>,
+): Promise<Report> {
+  const rows = await db
+    .select()
+    .from(surveyResponses)
+    .where(eventId === "sem" ? isNull(surveyResponses.eventId) : eq(surveyResponses.eventId, eventId))
+    .orderBy(desc(surveyResponses.createdAt));
+  const total = rows.length;
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  const event = list.find((e) => e.id === eventId);
+
+  const question = (
+    title: string,
+    options: Record<string, string>,
+    pick: (r: (typeof rows)[number]) => string | string[] | null,
+    multiple = false,
+  ): ReportTable => {
+    const counts = new Map<string, number>();
+    let skipped = 0;
+    for (const r of rows) {
+      const v = pick(r);
+      const values = Array.isArray(v) ? v : v ? [v] : [];
+      if (values.length === 0) skipped++;
+      for (const x of values) counts.set(x, (counts.get(x) ?? 0) + 1);
+    }
+    // Opções na ordem da pesquisa; chave antiga (rótulo removido) aparece crua no fim.
+    const keys = [...Object.keys(options), ...[...counts.keys()].filter((k) => !Object.hasOwn(options, k))];
+    const body: Cell[][] = keys.map((k) => [options[k] ?? k, counts.get(k) ?? 0, pct(counts.get(k) ?? 0)]);
+    if (skipped) body.push(["Não respondeu", skipped, pct(skipped)]);
+    return {
+      title: multiple ? `${title} (pode marcar vários)` : title,
+      columns: [{ label: "Resposta" }, { label: "Pessoas", numeric: true }, { label: "%", numeric: true }],
+      rows: total ? body : [],
+      bar: 2,
+      empty: "Nenhuma resposta.",
+    };
+  };
+
+  const rated = rows.filter((r) => r.rating !== null);
+  const average = rated.length ? Math.round((rated.reduce((s, r) => s + r.rating!, 0) / rated.length) * 10) / 10 : 0;
+  // Chaves numéricas: o JS sempre ordena de 1 a 5 (escala do pior ao melhor).
+  const ratingLabels = Object.fromEntries(Object.entries(SURVEY_RATING).map(([k, v]) => [k, `${k} · ${v}`]));
+
+  return {
+    title: REPORT_TYPES.satisfacao,
+    subtitle: eventId === "sem" ? "Respostas sem evento" : event ? `${event.name} — ${formatDate(event.date)}` : "",
+    tiles: [
+      { label: "Respostas", value: total },
+      { label: "Nota média (1 a 5)", value: average },
+      { label: "Voltariam (%)", value: pct(rows.filter((r) => r.wouldReturn === "SIM").length) },
+      { label: "Recomendariam (%)", value: pct(rows.filter((r) => r.wouldRecommend === "SIM").length) },
+    ],
+    tables: [
+      question("Nota do dia", ratingLabels, (r) => (r.rating === null ? null : String(r.rating))),
+      question("Como ficou sabendo", SURVEY_HEARD_FROM, (r) => r.heardFrom),
+      question("Idade", SURVEY_AGE, (r) => r.ageRange),
+      question("O que mais ajudou", SURVEY_HELPED, (r) => r.helped, true),
+      question("A espera foi", SURVEY_WAIT, (r) => r.wait),
+      question("Voltaria", SURVEY_YES_NO, (r) => r.wouldReturn),
+      question("Recomendaria", SURVEY_YES_NO, (r) => r.wouldRecommend),
+      {
+        title: "O que o projeto trouxe (em poucas palavras)",
+        columns: [{ label: "Resposta" }],
+        rows: rows.filter((r) => r.impact).map((r) => [r.impact!]),
+        empty: "Ninguém escreveu ainda.",
+      },
+    ],
+  };
+}
+
 export type ReportParams = { evento?: string; de?: string; ate?: string; sem?: string };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -442,6 +523,13 @@ export async function resolveReport(user: CurrentUser, type: ReportType, params:
   }
   if (type === "periodo") return { from, to, report: await buildPeriodReport(user, from, to) };
   if (type === "estoque") return { from, to, report: await buildStockReport(user) };
+  if (type === "satisfacao") {
+    const list = await listReportEvents();
+    // "sem" = respostas dadas sem evento ativo.
+    const eventId =
+      params.evento === "sem" ? "sem" : (list.find((e) => e.id === params.evento)?.id ?? list.find((e) => e.active)?.id ?? list[0]?.id);
+    return { events: list, eventId, from, to, report: eventId ? await buildSurveyReport(eventId, list) : null };
+  }
   if (!canSeeFamilyReport(user)) return { from, to, report: null };
   return { from, to, report: await buildFamiliesReport(user, from, to, params.sem === "1") };
 }
