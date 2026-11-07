@@ -26,6 +26,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, type MouseEvent } from "react";
 import { logout, logoutEverywhere } from "@/app/login/actions";
 import { Avatar, AvatarFallback } from "@/components/shadcn/avatar";
 import {
@@ -51,6 +52,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/shadcn/sidebar";
 import { AREA_COLORS, AREA_LABELS, type Area } from "@/lib/constants";
 
@@ -127,6 +129,17 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
 
 export function AppSidebar({ user }: { user: SidebarUser }) {
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  // No celular o menu fica por cima da página: fecha ao tocar num link (resposta imediata, mesmo
+  // antes da página nova chegar) e sempre que a página muda (cobre o menu do usuário, que abre fora daqui).
+  const closeOnLink = (event: MouseEvent) => {
+    if (isMobile && (event.target as HTMLElement).closest("a")) setOpenMobile(false);
+  };
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [pathname, setOpenMobile]);
+
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
   const initials = user.name
     .split(" ")
@@ -150,7 +163,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader onClick={closeOnLink}>
         {/* Logo da igreja: inteira com o menu aberto, só o símbolo com ele recolhido. */}
         <Link href="/" className="block rounded-lg px-2 pt-2 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:p-0">
           <Image
@@ -188,7 +201,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent onClick={closeOnLink}>
         <SidebarGroup>
           <SidebarGroupLabel>Geral</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -267,7 +280,7 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
         )}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter onClick={closeOnLink}>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
