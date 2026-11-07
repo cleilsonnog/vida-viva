@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { BENEFIT_KEYS } from "@/lib/benefits";
+import { checkPassword } from "@/lib/password-policy";
 import {
   keysOf,
   SURVEY_AGE,
@@ -190,7 +191,11 @@ export const userUpdateSchema = userSchema.extend({
 export const passwordChangeSchema = z
   .object({
     current: z.string().max(72).optional(),
-    next: z.string().min(8, "A senha precisa de pelo menos 8 caracteres").max(72, "Máximo de 72 caracteres"),
+    // Regra completa em lib/password-policy.ts; o nome e o e-mail da pessoa a action confere depois.
+    next: z.string().superRefine((v, ctx) => {
+      const r = checkPassword(v);
+      if (!r.ok) ctx.addIssue({ code: "custom", message: r.reason });
+    }),
     confirm: z.string(),
   })
   .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "As senhas não conferem" })

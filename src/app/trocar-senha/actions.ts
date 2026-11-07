@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
+import { checkPassword } from "@/lib/password-policy";
 import { hit, isLimited, LIMITS, waitMessage } from "@/lib/rate-limit";
 import { createSession } from "@/lib/session";
 import { fieldErrors, passwordChangeSchema, type FormState } from "@/lib/validations";
@@ -26,8 +27,13 @@ export async function changePassword(_state: FormState, formData: FormData): Pro
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const { current, next } = parsed.data;
 
-  const row = await db.query.users.findFirst({ where: eq(users.id, user.id), columns: { passwordHash: true } });
+  const row = await db.query.users.findFirst({
+    where: eq(users.id, user.id),
+    columns: { passwordHash: true, name: true, email: true },
+  });
   if (!row) redirect("/login");
+  const own = checkPassword(next, [row.name, row.email]);
+  if (!own.ok) return { errors: { next: [own.reason] } };
   const limitKey = `password:${user.id}`;
   if (!forced) {
     const { limited, retryAfter } = await isLimited(limitKey, LIMITS.passwordCheck);

@@ -20,6 +20,6 @@ export default function ChangePasswordPage() {
 }
 
 async function Guarded() {
-  await requireUser();
-  return <PasswordForm askCurrent />;
+  const user = await requireUser();
+  return <PasswordForm askCurrent personal={[user.name]} />;
 }

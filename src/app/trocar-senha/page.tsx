@@ -45,7 +45,7 @@ async function Content() {
         Olá, {user.name.split(" ")[0]}! Você entrou com uma senha temporária. Crie uma senha só sua — ninguém mais
         vai saber qual é.
       </p>
-      <PasswordForm askCurrent={false} />
+      <PasswordForm askCurrent={false} personal={[user.name]} />
     </>
   );
 }
