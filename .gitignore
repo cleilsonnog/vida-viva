@@ -44,3 +44,6 @@ CLAUDE.local.md
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# backups do banco (dados pessoais; nunca no git)
+/backups/
