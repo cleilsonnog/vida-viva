@@ -10,7 +10,7 @@ export const AREA_LABELS: Record<Area, string> = {
   CESTAS: "Cestas básicas",
   SAUDE: "Saúde",
   JURIDICO: "Assistência jurídica",
-  BELEZA: "Corte de cabelo",
+  BELEZA: "Espaço Beleza",
 };
 
 // Áreas de atendimento (sem estoque). A URL usa o nome em minúsculas.

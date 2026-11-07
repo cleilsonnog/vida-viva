@@ -389,7 +389,7 @@ export const basketEnrollments = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Atendimentos (Saúde, Jurídico, Corte de cabelo): sem estoque, só o registro
+// Atendimentos (Saúde, Jurídico, Espaço Beleza): sem estoque, só o registro
 // ---------------------------------------------------------------------------
 
 export const serviceTypes = pgTable(

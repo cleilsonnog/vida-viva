@@ -287,7 +287,7 @@ async function BasketProgram({ familyId, user }: { familyId: string; user: Curre
   );
 }
 
-// Atendimentos de Saúde, Jurídico e Corte: todos veem que houve; a observação, só quem é da área.
+// Atendimentos de Saúde, Jurídico e Espaço Beleza: todos veem que houve; a observação, só quem é da área.
 async function FamilyServices({ familyId, user }: { familyId: string; user: CurrentUser }) {
   const list = await listFamilyServices(familyId);
   if (list.length === 0) return null;

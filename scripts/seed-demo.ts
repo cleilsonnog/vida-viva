@@ -555,7 +555,7 @@ async function populate() {
       await tx.update(schema.stockMovements).set({ distributionId: distId }).where(eq(schema.stockMovements.id, mv.id));
     }
 
-    // Atendimentos de Saúde, Jurídico e Corte nos dois eventos (observações fictícias).
+    // Atendimentos de Saúde, Jurídico e Espaço Beleza nos dois eventos (observações fictícias).
     const types = await tx.select().from(schema.serviceTypes).where(eq(schema.serviceTypes.active, true));
     const NOTES: Partial<Record<Area, string[]>> = {
       SAUDE: ["PA 13x8. Orientada sobre alimentação.", "Glicemia 110 em jejum.", "Encaminhada à UBS para consulta.", ""],

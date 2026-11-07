@@ -31,7 +31,7 @@ const CATEGORIES: { area: Area; name: string; sizeType: SizeType }[] = [
 const SERVICE_TYPES: { area: Area; name: string }[] = [
   ...["Aferição de pressão", "Glicemia", "Consulta médica", "Orientação de saúde", "Odontologia"].map((name) => ({ area: "SAUDE" as const, name })),
   ...["Orientação jurídica", "Documentos (RG, CPF, certidões)", "Aposentadoria / BPC", "Direito de família", "Trabalhista"].map((name) => ({ area: "JURIDICO" as const, name })),
-  ...["Corte de cabelo", "Barba", "Escova / penteado", "Manicure"].map((name) => ({ area: "BELEZA" as const, name })),
+  ...["Corte de cabelo", "Barba", "Sobrancelha", "Escova / penteado", "Manicure"].map((name) => ({ area: "BELEZA" as const, name })),
 ];
 
 async function main() {
