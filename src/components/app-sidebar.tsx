@@ -210,7 +210,11 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent onClick={closeOnLink}>
+      {/* Barra de rolagem fina e transparente; aparece de leve ao passar o mouse (ainda dá para ver que rola). */}
+      <SidebarContent
+        onClick={closeOnLink}
+        className="[scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:rgb(255_255_255/0.25)_transparent]"
+      >
         <SidebarGroup>
           <SidebarGroupLabel>Geral</SidebarGroupLabel>
           <SidebarGroupContent>
