@@ -169,7 +169,17 @@ export const MOVEMENT_LABELS = {
   AJUSTE_CONTAGEM: "Ajuste de contagem",
   DESCARTE: "Descarte",
   SAIDA_DOACAO: "Doado",
+  SAIDA_BARRACA: "Para a barraca",
+  DEVOLUCAO_BARRACA: "Voltou da barraca",
 } as const;
+
+// Barracas (brindes saem em quantidade, sem registrar cada criança): por enquanto só no Kids.
+export const BOOTH_AREAS = ["KIDS"] as const satisfies readonly StockArea[];
+export type BoothArea = (typeof BOOTH_AREAS)[number];
+
+export function isBoothArea(area: StockArea): area is BoothArea {
+  return (BOOTH_AREAS as readonly string[]).includes(area);
+}
 
 // "Feminino · Adulto · Tam. M"; sem detalhes, "Único".
 export function describeVariant(v: {

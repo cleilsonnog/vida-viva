@@ -86,6 +86,10 @@ async function clear() {
         await tx.select({ id: schema.families.id }).from(schema.families).where(inArray(schema.families.createdBy, demoUsers))
       ).map((f) => f.id);
       await tx.delete(schema.stockMovements).where(inArray(schema.stockMovements.userId, demoUsers));
+      // Barracas criadas pela demo: movimentos de outras pessoas nelas perdem só o vínculo.
+      const demoBooths = tx.select({ id: schema.booths.id }).from(schema.booths).where(inArray(schema.booths.createdBy, demoUsers));
+      await tx.update(schema.stockMovements).set({ boothId: null }).where(inArray(schema.stockMovements.boothId, demoBooths));
+      await tx.delete(schema.booths).where(inArray(schema.booths.createdBy, demoUsers));
       if (families.length) {
         // Entregas de qualquer pessoa para famílias de demonstração também saem.
         await tx.delete(schema.stockMovements).where(
@@ -653,6 +657,28 @@ async function populate() {
         ),
       );
     }
+
+    // Barracas do Kids no evento de novembro: brindes levados e a sobra devolvida, mais o contador.
+    // Sem sorteio (números fixos), para não mudar o resto; antes dos mínimos, que olham o saldo.
+    const boothRows = await tx
+      .insert(schema.booths)
+      .values(["Pescaria", "Pula-pula", "Pintura no rosto"].map((name) => ({ area: "KIDS" as const, name, createdBy: U.paulo })))
+      .returning({ id: schema.booths.id, name: schema.booths.name });
+    const boothId = (name: string) => boothRows.find((b) => b.name === name)!.id;
+    const prizes = allItems.filter((i) => i.area === "KIDS" && i.name === "Brinquedo" && (balance.get(i.id) ?? 0) >= 8).slice(0, 3);
+    const morning = new Date(`${today}T09:30:00-03:00`);
+    const afternoon = new Date(`${today}T14:00:00-03:00`);
+    const boothMoves = prizes.flatMap((it) => [
+      { itemId: it.id, quantity: -8, type: "SAIDA_BARRACA" as const, eventId: nov.id, boothId: boothId("Pescaria"), userId: U.paulo, createdAt: morning },
+      { itemId: it.id, quantity: 3, type: "DEVOLUCAO_BARRACA" as const, eventId: nov.id, boothId: boothId("Pescaria"), userId: U.paulo, createdAt: afternoon },
+    ]);
+    if (boothMoves.length) await tx.insert(schema.stockMovements).values(boothMoves);
+    for (const m of boothMoves) balance.set(m.itemId, (balance.get(m.itemId) ?? 0) + m.quantity);
+    await tx.insert(schema.boothTallies).values([
+      { boothId: boothId("Pescaria"), eventId: nov.id, count: 64 },
+      { boothId: boothId("Pula-pula"), eventId: nov.id, count: 88 },
+      { boothId: boothId("Pintura no rosto"), eventId: nov.id, count: 41 },
+    ]);
 
     for (const [name, side_] of Object.entries(MIN_STOCK)) {
       const total = allItems.filter((i) => i.name === name).reduce((s, i) => s + (balance.get(i.id) ?? 0), 0);

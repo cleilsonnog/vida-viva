@@ -88,6 +88,7 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     href: "/estoque/kids",
     links: [
       { label: "Estoque", path: "/estoque/kids" },
+      { label: "Barracas (brindes)", path: "/estoque/kids/barracas" },
       { label: "Entregar", path: "/estoque/kids/entrega" },
       { label: "Registrar doação", path: "/estoque/kids/doacao" },
     ],

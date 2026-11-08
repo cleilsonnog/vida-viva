@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
 import { AREA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
+import { getBoothSummary } from "./data/booths";
 import { getStockBalance, listCategories } from "./data/stock";
 import { SURVEY_AGE, SURVEY_HEARD_FROM, SURVEY_HELPED, SURVEY_RATING, SURVEY_WAIT, SURVEY_YES_NO } from "./survey";
 import { formatDate, todayIso } from "./text";
@@ -176,10 +177,17 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
       a === "CESTAS" ? "—" : (r?.people ?? 0),
       r?.items ?? 0,
       mov(a, "ENTRADA_DOACAO", "ENTRADA_COMPRA"),
+      out(mov(a, "SAIDA_BARRACA", "DEVOLUCAO_BARRACA")),
       out(mov(a, "SAIDA_DOACAO")),
       out(mov(a, "DESCARTE")),
     ];
   });
+
+  // Barracas do Kids: brindes distribuídos (saiu − voltou) e o contador de crianças.
+  const boothRows = areas.includes("KIDS")
+    ? (await getBoothSummary("KIDS", eventId)).filter((b) => b.sent > 0 || b.children > 0)
+    : [];
+  const boothTable: Cell[][] = boothRows.map((b) => [b.name, b.sent, b.back, b.given, b.children]);
 
   const svc = await servicesTable(user, sql`${services.eventId} = ${eventId}`);
 
@@ -192,9 +200,31 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
       { label: "Itens entregues", value: delivered },
       { label: "Cadastros novos", value: newFamilies },
       ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
+      ...(boothRows.length
+        ? [
+            { label: "Brindes nas barracas", value: sum(boothTable, 3) },
+            { label: "Crianças nas barracas", value: sum(boothTable, 4) },
+          ]
+        : []),
     ],
     tables: [
       ...(svc ? [svc.table] : []),
+      ...(boothRows.length
+        ? [
+            {
+              title: "Barracas do Kids",
+              columns: [
+                { label: "Barraca" },
+                { label: "Saíram", numeric: true },
+                { label: "Voltaram", numeric: true },
+                { label: "Distribuídos", numeric: true },
+                { label: "Crianças (contador)", numeric: true },
+              ],
+              rows: boothTable,
+              total: ["Total", ...[1, 2, 3, 4].map((c) => sum(boothTable, c))],
+            } satisfies ReportTable,
+          ]
+        : []),
       {
         title: "Por área",
         columns: [
@@ -203,11 +233,12 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
           { label: "Pessoas", numeric: true },
           { label: "Itens entregues", numeric: true },
           { label: "Doações recebidas", numeric: true },
+          { label: "Brindes nas barracas", numeric: true },
           { label: "Doado avulso", numeric: true },
           { label: "Descarte", numeric: true },
         ],
         rows: areaRows,
-        total: ["Total", "", "", sum(areaRows, 3), sum(areaRows, 4), sum(areaRows, 5), sum(areaRows, 6)],
+        total: ["Total", "", "", ...[3, 4, 5, 6, 7].map((c) => sum(areaRows, c))],
       },
       {
         title: "Itens entregues por categoria",
@@ -262,10 +293,11 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
     const [area, category] = key.split("|");
     const entradas = get(key, "ENTRADA_DOACAO", "ENTRADA_COMPRA");
     const entregas = out(get(key, "SAIDA_ENTREGA"));
+    const barracas = out(get(key, "SAIDA_BARRACA", "DEVOLUCAO_BARRACA"));
     const doado = out(get(key, "SAIDA_DOACAO"));
     const descarte = out(get(key, "DESCARTE"));
     const ajuste = get(key, "AJUSTE_CONTAGEM");
-    return [AREA_LABELS[area as StockArea], category, entradas, entregas, doado, descarte, ajuste, entradas - entregas - doado - descarte + ajuste];
+    return [AREA_LABELS[area as StockArea], category, entradas, entregas, barracas, doado, descarte, ajuste, entradas - entregas - barracas - doado - descarte + ajuste];
   });
 
   const svc = await servicesTable(user, sql`${localDate(services.createdAt)} between ${from} and ${to}`);
@@ -276,8 +308,9 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
     tiles: [
       { label: "Entradas", value: sum(table, 2) },
       { label: "Entregues", value: sum(table, 3) },
-      { label: "Doado avulso", value: sum(table, 4) },
-      { label: "Descarte", value: sum(table, 5) },
+      { label: "Brindes nas barracas", value: sum(table, 4) },
+      { label: "Doado avulso", value: sum(table, 5) },
+      { label: "Descarte", value: sum(table, 6) },
       ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
     ],
     tables: [
@@ -289,13 +322,14 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
           { label: "Categoria" },
           { label: "Entradas", numeric: true },
           { label: "Entregues", numeric: true },
+          { label: "Barracas", numeric: true },
           { label: "Doado avulso", numeric: true },
           { label: "Descarte", numeric: true },
           { label: "Ajuste", numeric: true },
           { label: "Variação", numeric: true },
         ],
         rows: table,
-        total: ["Total", "", ...[2, 3, 4, 5, 6, 7].map((c) => sum(table, c))],
+        total: ["Total", "", ...[2, 3, 4, 5, 6, 7, 8].map((c) => sum(table, c))],
         empty: "Nenhuma movimentação no período.",
       },
     ],

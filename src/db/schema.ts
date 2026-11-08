@@ -74,6 +74,8 @@ export const movementTypeEnum = pgEnum("movement_type", [
   "AJUSTE_CONTAGEM",
   "DESCARTE",
   "SAIDA_DOACAO", // saída avulsa; o destinatário pode ser informado depois
+  "SAIDA_BARRACA", // brindes levados para uma barraca (Kids), sem registrar quem ganhou
+  "DEVOLUCAO_BARRACA", // o que sobrou na barraca e voltou ao estoque
 ]);
 export const enrollmentStatusEnum = pgEnum("enrollment_status", [
   "EM_AVALIACAO",
@@ -317,6 +319,37 @@ export const distributionLines = pgTable(
   (t) => [check("distribution_lines_quantity_positive", sql`${t.quantity} > 0`)],
 );
 
+// Barracas do Kids (pescaria, inflável...): os brindes saem do estoque em quantidade para a barraca,
+// sem registrar cada criança. Ficam de um evento para o outro, como as categorias.
+export const booths = pgTable(
+  "booths",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    area: areaEnum("area").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [uniqueIndex("booths_area_name_idx").on(t.area, t.name)],
+);
+
+// Contador de crianças por barraca no evento (só o número, sem nomes).
+export const boothTallies = pgTable(
+  "booth_tallies",
+  {
+    boothId: uuid("booth_id")
+      .notNull()
+      .references(() => booths.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(0),
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [primaryKey({ columns: [t.boothId, t.eventId] }), check("booth_tallies_count_not_negative", sql`${t.count} >= 0`)],
+);
+
 // O saldo do estoque é a soma destas movimentações. Nunca se edita um saldo.
 export const stockMovements = pgTable(
   "stock_movements",
@@ -334,6 +367,8 @@ export const stockMovements = pgTable(
     }),
     // SAIDA_DOACAO para quem não tem ficha (outra instituição, pessoa de fora).
     recipient: text("recipient"),
+    // SAIDA_BARRACA / DEVOLUCAO_BARRACA: de qual barraca.
+    boothId: uuid("booth_id").references(() => booths.id),
     notes: text("notes"),
     userId: uuid("user_id")
       .notNull()
@@ -342,6 +377,7 @@ export const stockMovements = pgTable(
   },
   (t) => [
     index("stock_movements_item_idx").on(t.itemId),
+    index("stock_movements_booth_event_idx").on(t.boothId, t.eventId),
     check("stock_movements_quantity_not_zero", sql`${t.quantity} <> 0`),
   ],
 );

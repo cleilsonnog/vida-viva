@@ -8,6 +8,7 @@ import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import {
   AREA_LABELS,
   describeVariant,
+  isBoothArea,
   parseStockArea,
   STOCK_AREAS,
   stockAreaSlug,
@@ -50,7 +51,9 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
         description={`${total} ${total === 1 ? "item" : "itens"} em estoque. Toque num item para ver o histórico${isCoordinator(user, area) ? " ou lançar descarte/ajuste" : ""}.`}
         actions={
           <>
-            <ButtonLink href={`/estoque/${slug}/entrega`}>
+            {/* No Kids, os brindes saem pelas barracas; a entrega por criança fica como opção. */}
+            {isBoothArea(area) && <ButtonLink href={`/estoque/${slug}/barracas`}>Barracas</ButtonLink>}
+            <ButtonLink href={`/estoque/${slug}/entrega`} variant={isBoothArea(area) ? "secondary" : "primary"}>
               {area === "CESTAS" ? "Entregar cesta" : "Registrar entrega"}
             </ButtonLink>
             <ButtonLink href={`/estoque/${slug}/doacao`} variant="secondary">

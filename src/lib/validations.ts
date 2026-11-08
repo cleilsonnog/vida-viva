@@ -322,6 +322,30 @@ export const ruleSchema = z.object({
     .max(100),
 });
 
+export const boothSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da barraca").max(60, "Máximo de 60 caracteres"),
+});
+
+// Saída para a barraca e devolução: uma quantidade por variante; linha em branco ou 0 é ignorada.
+export const boothLinesSchema = z.object({
+  lines: z.preprocess(
+    (v) =>
+      (Array.isArray(v) ? v : []).filter(
+        (l): l is Record<string, unknown> => !!l && typeof l === "object" && !["", "0", undefined].includes((l as { quantity?: string }).quantity),
+      ),
+    z
+      .array(
+        z.object({
+          itemId: z.uuid(),
+          quantity: z.coerce.number({ error: "Informe a quantidade" }).int("Use número inteiro").min(1, "Mínimo 1").max(10000, "Quantidade alta demais"),
+        }),
+      )
+      .min(1, "Informe a quantidade de pelo menos um item")
+      .max(500),
+  ),
+});
+export type BoothLinesInput = z.infer<typeof boothLinesSchema>;
+
 export const serviceSchema = z.object({
   personId: z.uuid("Escolha quem foi atendido"),
   serviceTypeId: z.uuid("Escolha o serviço"),
