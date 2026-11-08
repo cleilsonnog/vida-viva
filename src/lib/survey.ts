@@ -37,6 +37,7 @@ export const SURVEY_HELPED = {
   SAUDE: "Saúde",
   JURIDICO: "Jurídico",
   BELEZA: "Espaço Beleza",
+  SOCIAL: "Espaço Social",
 } as const;
 
 export const SURVEY_WAIT = { RAPIDA: "Rápida", NORMAL: "Normal", DEMORADA: "Demorada" } as const;

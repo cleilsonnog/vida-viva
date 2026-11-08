@@ -12,6 +12,7 @@ import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
 import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
+import { socialChanged, socialColumns } from "@/lib/social";
 import { normalizeName } from "@/lib/text";
 import {
   familySchema,
@@ -71,6 +72,10 @@ export async function registerFamily(
         socialNotes: input.socialNotes,
       }
     : {};
+  // Situação social respondida já no cadastro: fica marcado quem preencheu.
+  const socialFilled =
+    complete &&
+    socialChanged({ incomeRange: "NAO_INFORMADO", housing: null, governmentBenefits: null, socialNotes: null }, socialColumns(input));
 
   const cpfs = [
     { path: "responsible.cpf", cpf: input.responsible.cpf },
@@ -115,6 +120,7 @@ export async function registerFamily(
           phone: input.phone,
           neighborhood: input.neighborhood,
           ...extra,
+          ...(socialFilled && { socialUpdatedAt: new Date(), socialUpdatedBy: user.id }),
           consentAt: new Date(),
           consentVersion: CONSENT_VERSION,
           consentCollectedBy: user.id,
@@ -176,13 +182,31 @@ export async function updateFamily(
   const parsed = familySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  const { markComplete, benefits, benefitsOther, ...values } = parsed.data;
+  const { phone, street, number, neighborhood, city, reference, markComplete } = parsed.data;
+  const social = socialColumns(parsed.data);
   await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select({
+        incomeRange: families.incomeRange,
+        housing: families.housing,
+        governmentBenefits: families.governmentBenefits,
+        socialNotes: families.socialNotes,
+      })
+      .from(families)
+      .where(eq(families.id, familyId))
+      .for("update");
+    if (!before) return;
     await tx
       .update(families)
       .set({
-        ...values,
-        governmentBenefits: joinBenefits(benefits, benefitsOther),
+        phone,
+        street,
+        number,
+        neighborhood,
+        city,
+        reference,
+        ...social,
+        ...(socialChanged(before, social) && { socialUpdatedAt: new Date(), socialUpdatedBy: user.id }),
         ...(markComplete && { status: "COMPLETO" as const }),
       })
       .where(eq(families.id, familyId));

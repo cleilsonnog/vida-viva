@@ -71,6 +71,13 @@
       "when": 1794008118838,
       "tag": "0009_pesquisa_satisfacao",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794169729354,
+      "tag": "0010_espaco_social",
+      "breakpoints": true
     }
   ]
 }

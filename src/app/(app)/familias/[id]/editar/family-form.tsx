@@ -2,12 +2,11 @@
 
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { BenefitsField } from "@/components/benefits-field";
-import { Button, ButtonLink, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
-import { HOUSING_LABELS, INCOME_LABELS } from "@/lib/constants";
+import { SocialFields, type SocialValues } from "@/components/social-fields";
+import { Button, ButtonLink, Card, Field, FormMessage, Input } from "@/components/ui";
 import { updateFamily } from "../../actions";
 
-type Family = {
+type Family = SocialValues & {
   id: string;
   status: "RAPIDO" | "COMPLETO";
   phone: string | null;
@@ -16,10 +15,6 @@ type Family = {
   neighborhood: string | null;
   city: string | null;
   reference: string | null;
-  incomeRange: keyof typeof INCOME_LABELS | null;
-  housing: keyof typeof HOUSING_LABELS | null;
-  governmentBenefits: string | null;
-  socialNotes: string | null;
 };
 
 export function FamilyForm({ family }: { family: Family }) {
@@ -52,33 +47,7 @@ export function FamilyForm({ family }: { family: Family }) {
         </div>
       </Card>
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-medium">Situação social</h2>
-        <p className="text-sm text-stone-600">Visível apenas para a equipe de cadastro e acompanhamento.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Renda familiar" htmlFor="incomeRange">
-            <Select
-              id="incomeRange"
-              name="incomeRange"
-              options={INCOME_LABELS}
-              defaultValue={family.incomeRange ?? "NAO_INFORMADO"}
-            />
-          </Field>
-          <Field label="Moradia" htmlFor="housing">
-            <Select
-              id="housing"
-              name="housing"
-              options={HOUSING_LABELS}
-              placeholder="—"
-              defaultValue={family.housing ?? ""}
-            />
-          </Field>
-          <BenefitsField defaultValue={family.governmentBenefits} errors={e} className="sm:col-span-2" />
-          <Field label="Observações sociais" htmlFor="socialNotes" errors={e.socialNotes} className="sm:col-span-2">
-            <Textarea id="socialNotes" name="socialNotes" rows={5} defaultValue={family.socialNotes ?? ""} />
-          </Field>
-        </div>
-      </Card>
+      <SocialFields values={family} errors={e} />
 
       {family.status === "RAPIDO" && (
         <label className="flex items-center gap-3 rounded-lg bg-white p-3 text-sm">

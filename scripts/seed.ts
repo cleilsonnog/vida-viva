@@ -32,6 +32,19 @@ const SERVICE_TYPES: { area: Area; name: string }[] = [
   ...["Aferição de pressão", "Glicemia", "Consulta médica", "Orientação de saúde", "Odontologia"].map((name) => ({ area: "SAUDE" as const, name })),
   ...["Orientação jurídica", "Documentos (RG, CPF, certidões)", "Aposentadoria / BPC", "Direito de família", "Trabalhista"].map((name) => ({ area: "JURIDICO" as const, name })),
   ...["Corte de cabelo", "Barba", "Sobrancelha", "Escova / penteado", "Manicure"].map((name) => ({ area: "BELEZA" as const, name })),
+  // Espaço Social: escuta, situação da família e encaminhamentos para a rede pública.
+  ...[
+    "Escuta / acolhimento",
+    "Entrevista social (atualizar a ficha)",
+    "Orientação sobre benefícios (Bolsa Família, BPC, Tarifa Social)",
+    "Orientação sobre CadÚnico",
+    "Encaminhamento ao CRAS / CREAS",
+    "Encaminhamento à saúde (UBS, CAPS)",
+    "Emprego e currículo",
+    "Cursos e qualificação",
+    "Indicação ao programa de cestas",
+    "Oração / aconselhamento",
+  ].map((name) => ({ area: "SOCIAL" as const, name })),
 ];
 
 async function main() {

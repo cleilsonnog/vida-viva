@@ -10,7 +10,7 @@ import { getFamily } from "@/lib/data/families";
 import { listServiceTypes } from "@/lib/data/services";
 import { ageFrom } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
-import { registerService } from "../../actions";
+import { registerService, registerSocialService } from "../../actions";
 import { ServiceForm } from "./service-form";
 
 export const metadata: Metadata = { title: "Registrar atendimento" };
@@ -60,7 +60,9 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
       {header}
       {query.ok && (
         <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
-          Atendimento registrado. Pode registrar outra pessoa da família.
+          {area === "SOCIAL"
+            ? "Atendimento registrado e situação social salva."
+            : "Atendimento registrado. Pode registrar outra pessoa da família."}
         </p>
       )}
       <Card className="flex flex-wrap items-center justify-between gap-3">
@@ -79,12 +81,13 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
       ) : (
         <ServiceForm
           key={String(query.ok ?? "")}
-          action={registerService.bind(null, area, family.id)}
+          action={area === "SOCIAL" ? registerSocialService.bind(null, family.id) : registerService.bind(null, area, family.id)}
           people={family.people.map((p) => {
             const age = ageFrom(p.birthDate);
             return { id: p.id, label: `${p.fullName}${age !== null ? ` (${age} anos)` : ""}` };
           })}
           types={types}
+          social={area === "SOCIAL" ? family : undefined}
         />
       )}
     </div>

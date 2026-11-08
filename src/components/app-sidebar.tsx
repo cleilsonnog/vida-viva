@@ -6,6 +6,7 @@ import {
   ChartColumn,
   ChevronsUpDown,
   ClipboardList,
+  HeartHandshake,
   KeyRound,
   LayoutDashboard,
   MessageSquareHeart,
@@ -113,6 +114,14 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     links: [
       { label: "Atendimentos", path: "/atendimentos/beleza" },
       { label: "Registrar atendimento", path: "/atendimentos/beleza/novo" },
+    ],
+  },
+  SOCIAL: {
+    icon: HeartHandshake,
+    href: "/atendimentos/social",
+    links: [
+      { label: "Atendimentos", path: "/atendimentos/social" },
+      { label: "Registrar atendimento", path: "/atendimentos/social/novo" },
     ],
   },
   CESTAS: {

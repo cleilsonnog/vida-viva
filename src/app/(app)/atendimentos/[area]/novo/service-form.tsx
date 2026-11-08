@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { SocialFields, type SocialValues } from "@/components/social-fields";
 import { Button, Card, Field, FormMessage, Select, Textarea } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
 
@@ -9,10 +10,13 @@ export function ServiceForm({
   action: serviceAction,
   people,
   types,
+  social,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   people: { id: string; label: string }[];
   types: { id: string; name: string }[];
+  // Só no Espaço Social: a situação social da família, já preenchida com o que está gravado.
+  social?: SocialValues;
 }) {
   const [state, action, pending] = useActionState(serviceAction, undefined);
   // Família de uma pessoa só: já vem escolhida.
@@ -70,6 +74,14 @@ export function ServiceForm({
           <Textarea id="notes" name="notes" rows={4} />
         </Field>
       </Card>
+
+      {social && (
+        <SocialFields
+          values={social}
+          errors={e}
+          description="Confira com a família e corrija o que mudou. Só a equipe de cadastro e do Espaço Social vê."
+        />
+      )}
 
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">

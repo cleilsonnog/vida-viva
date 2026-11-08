@@ -48,7 +48,7 @@ export function stockAreasFor(user: CurrentUser): StockArea[] {
   return STOCK_AREAS.filter((a) => allowed.includes(a));
 }
 
-// Atendimentos (Saúde, Jurídico, Espaço Beleza) por área e serviço. Só contagens: a observação é sigilosa.
+// Atendimentos (Saúde, Jurídico, Espaço Beleza, Espaço Social) por área e serviço. Só contagens: a observação é sigilosa.
 async function servicesTable(user: CurrentUser, where: ReturnType<typeof sql>): Promise<{ table: ReportTable; total: number } | null> {
   const allowed = reportAreas(user);
   const areas = SERVICE_AREAS.filter((a) => allowed.includes(a));
@@ -69,7 +69,7 @@ async function servicesTable(user: CurrentUser, where: ReturnType<typeof sql>): 
   return {
     total: sum(body, 2),
     table: {
-      title: "Atendimentos (saúde, jurídico, beleza)",
+      title: "Atendimentos (saúde, jurídico, beleza, social)",
       columns: [{ label: "Área" }, { label: "Serviço" }, { label: "Atendimentos", numeric: true }, { label: "Pessoas", numeric: true }],
       rows: body,
       total: ["Total", "", sum(body, 2), ""],

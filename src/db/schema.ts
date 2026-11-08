@@ -22,8 +22,8 @@ import {
 // Enums
 // ---------------------------------------------------------------------------
 
-// Áreas da ação. ROUPAS/KIDS/CESTAS usam o estoque; SAUDE/JURIDICO/BELEZA registram atendimentos.
-export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA"]);
+// Áreas da ação. ROUPAS/KIDS/CESTAS usam o estoque; SAUDE/JURIDICO/BELEZA/SOCIAL registram atendimentos.
+export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL"]);
 export const areaRoleEnum = pgEnum("area_role", ["COORDENADOR", "VOLUNTARIO"]);
 
 export const registrationStatusEnum = pgEnum("registration_status", [
@@ -156,8 +156,11 @@ export const families = pgTable(
     incomeRange: incomeRangeEnum("income_range").notNull().default("NAO_INFORMADO"),
     housing: housingEnum("housing"),
     governmentBenefits: text("government_benefits"),
-    // Notas sociais: visíveis só para a área de CADASTRO.
+    // Notas sociais: visíveis só para CADASTRO e Espaço Social.
     socialNotes: text("social_notes"),
+    // Última mudança na situação social (renda, moradia, benefícios, notas): guarda só a mais recente.
+    socialUpdatedAt: timestamp("social_updated_at", { withTimezone: true }),
+    socialUpdatedBy: uuid("social_updated_by").references(() => users.id),
     consentAt: timestamp("consent_at", { withTimezone: true }),
     consentVersion: text("consent_version"),
     consentCollectedBy: uuid("consent_collected_by").references(() => users.id),
@@ -553,7 +556,8 @@ export const userAreasRelations = relations(userAreas, ({ one }) => ({
   user: one(users, { fields: [userAreas.userId], references: [users.id] }),
 }));
 
-export const familiesRelations = relations(families, ({ many }) => ({
+export const familiesRelations = relations(families, ({ many, one }) => ({
+  socialUpdater: one(users, { fields: [families.socialUpdatedBy], references: [users.id] }),
   people: many(people),
   followUps: many(followUps),
   enrollments: many(basketEnrollments),

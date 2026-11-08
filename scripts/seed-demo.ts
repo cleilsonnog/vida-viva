@@ -102,6 +102,8 @@ async function clear() {
       await tx.delete(schema.services).where(inArray(schema.services.userId, demoUsers));
       await tx.delete(schema.surveyResponses).where(inArray(schema.surveyResponses.userId, demoUsers));
       if (families.length) await tx.delete(schema.families).where(inArray(schema.families.id, families));
+      // Família real revisada por um login de demonstração: perde só a marca de quem revisou.
+      await tx.update(schema.families).set({ socialUpdatedBy: null }).where(inArray(schema.families.socialUpdatedBy, demoUsers));
       // Escalados por um voluntário de demonstração (em qualquer evento) também saem.
       await tx.delete(schema.volunteerAssignments).where(inArray(schema.volunteerAssignments.createdBy, demoUsers));
       await tx.delete(schema.auditLogs).where(inArray(schema.auditLogs.userId, demoUsers));
@@ -239,6 +241,7 @@ async function populate() {
     { key: "lia", name: "Dra. Lia Moreira", areas: [["SAUDE", "COORDENADOR"]] },
     { key: "rui", name: "Dr. Rui Fernandes", areas: [["JURIDICO", "COORDENADOR"]] },
     { key: "nina", name: "Nina Araújo", areas: [["BELEZA", "COORDENADOR"]] },
+    { key: "sonia", name: "Sônia Ribeiro", areas: [["SOCIAL", "COORDENADOR"]] },
   ];
   const U: Record<string, string> = {};
   for (const p of people_) {
@@ -257,6 +260,7 @@ async function populate() {
     SAUDE: [U.lia],
     JURIDICO: [U.rui],
     BELEZA: [U.nina, U.bia],
+    SOCIAL: [U.sonia],
   };
 
   // --- Eventos ---------------------------------------------------------------
@@ -555,7 +559,7 @@ async function populate() {
       await tx.update(schema.stockMovements).set({ distributionId: distId }).where(eq(schema.stockMovements.id, mv.id));
     }
 
-    // Atendimentos de Saúde, Jurídico e Espaço Beleza nos dois eventos (observações fictícias).
+    // Atendimentos de Saúde, Jurídico e Espaço Beleza nos dois eventos (o Espaço Social vem no fim) (observações fictícias).
     const types = await tx.select().from(schema.serviceTypes).where(eq(schema.serviceTypes.active, true));
     const NOTES: Partial<Record<Area, string[]>> = {
       SAUDE: ["PA 13x8. Orientada sobre alimentação.", "Glicemia 110 em jejum.", "Encaminhada à UBS para consulta.", ""],
@@ -654,6 +658,24 @@ async function populate() {
       const total = allItems.filter((i) => i.name === name).reduce((s, i) => s + (balance.get(i.id) ?? 0), 0);
       const minStock = side_ === "abaixo" ? total + 10 : Math.max(1, Math.floor(total / 2));
       await tx.update(schema.categories).set({ minStock }).where(eq(schema.categories.name, name));
+    }
+
+    // Espaço Social no evento de novembro: o responsável de algumas famílias passou por lá e a
+    // situação social foi revisada. Fica depois do resto para não mudar o sorteio dos dados acima.
+    const socialTypes = types.filter((t) => t.area === "SOCIAL");
+    const SOCIAL_NOTES = ["Orientada a atualizar o CadÚnico no CRAS.", "Desempregado há 4 meses; levou indicação de vagas.", "Indicada ao programa de cestas.", "Pediu oração pela família.", ""];
+    if (socialTypes.length) {
+      const visited = families.filter((f) => f.firstEvent === "oct").slice(0, 10);
+      const socialRows = visited.flatMap((f) => {
+        const resp = f.members.find((m) => m.responsible) ?? f.members[0];
+        const note = pick(SOCIAL_NOTES);
+        return [{ area: "SOCIAL" as const, serviceTypeId: pick(socialTypes).id, eventId: nov.id, familyId: f.id, personId: resp.id, notes: note || null, userId: U.sonia, createdAt: at(today) }];
+      });
+      await tx.insert(schema.services).values(socialRows);
+      await tx
+        .update(schema.families)
+        .set({ socialUpdatedAt: at(today), socialUpdatedBy: U.sonia })
+        .where(inArray(schema.families.id, visited.map((f) => f.id)));
     }
 
     // Por último: o sorteio da pesquisa não altera o dos dados acima.

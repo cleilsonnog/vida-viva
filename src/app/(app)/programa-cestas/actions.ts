@@ -17,7 +17,7 @@ function refresh(familyId: string) {
   revalidatePath("/estoque/cestas", "layout");
 }
 
-// Qualquer voluntário de CADASTRO ou CESTAS indica a família; ela entra em avaliação.
+// Qualquer voluntário de CADASTRO, CESTAS ou Espaço Social indica a família; ela entra em avaliação.
 export async function openEnrollment(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const user = await requireBasketProgram();
   const parsed = enrollmentSchema.safeParse(formToObject(formData));

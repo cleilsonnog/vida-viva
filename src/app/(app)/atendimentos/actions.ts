@@ -10,9 +10,35 @@ import { requireServiceArea } from "@/lib/auth";
 import type { ServiceArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
-import { fieldErrors, serviceSchema, serviceTypeSchema, type FormState } from "@/lib/validations";
+import { socialChanged, socialColumns } from "@/lib/social";
+import { fieldErrors, serviceSchema, serviceTypeSchema, socialSchema, type FormState } from "@/lib/validations";
 
 const slug = (area: ServiceArea) => area.toLowerCase();
+
+// Confere a pessoa (da família) e o serviço (ativo, da área) antes de gravar.
+async function checkService(area: ServiceArea, familyId: string, formData: FormData) {
+  const parsed = serviceSchema.safeParse(formToObject(formData));
+  if (!parsed.success) {
+    return { error: { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." } satisfies FormState };
+  }
+  const input = parsed.data;
+
+  const [person] = await db
+    .select({ id: people.id })
+    .from(people)
+    .innerJoin(families, eq(families.id, people.familyId))
+    .where(and(eq(people.id, input.personId), eq(people.familyId, familyId)));
+  if (!person) return { error: { errors: { personId: ["Pessoa não é desta família"] } } satisfies FormState };
+
+  const type = await db.query.serviceTypes.findFirst({
+    where: and(eq(serviceTypes.id, input.serviceTypeId), eq(serviceTypes.area, area), eq(serviceTypes.active, true)),
+    columns: { id: true },
+  });
+  if (!type) return { error: { errors: { serviceTypeId: ["Serviço inválido"] } } satisfies FormState };
+
+  const event = await getActiveEvent();
+  return { row: { area, serviceTypeId: type.id, eventId: event?.id, familyId, personId: person.id, notes: input.notes } };
+}
 
 // Qualquer voluntário da área registra o atendimento que fez.
 export async function registerService(
@@ -22,28 +48,13 @@ export async function registerService(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireServiceArea(area);
-  const parsed = serviceSchema.safeParse(formToObject(formData));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
-  const input = parsed.data;
+  const checked = await checkService(area, familyId, formData);
+  if (checked.error) return checked.error;
 
-  const [person] = await db
-    .select({ id: people.id })
-    .from(people)
-    .innerJoin(families, eq(families.id, people.familyId))
-    .where(and(eq(people.id, input.personId), eq(people.familyId, familyId)));
-  if (!person) return { errors: { personId: ["Pessoa não é desta família"] } };
-
-  const type = await db.query.serviceTypes.findFirst({
-    where: and(eq(serviceTypes.id, input.serviceTypeId), eq(serviceTypes.area, area), eq(serviceTypes.active, true)),
-    columns: { id: true },
-  });
-  if (!type) return { errors: { serviceTypeId: ["Serviço inválido"] } };
-
-  const event = await getActiveEvent();
   await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(services)
-      .values({ area, serviceTypeId: type.id, eventId: event?.id, familyId, personId: person.id, notes: input.notes, userId: user.id })
+      .values({ ...checked.row, userId: user.id })
       .returning({ id: services.id });
     // A observação não vai para a auditoria: é sigilosa.
     await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area, familyId } }, tx);
@@ -51,6 +62,52 @@ export async function registerService(
 
   revalidatePath(`/atendimentos/${slug(area)}`);
   redirect(`/atendimentos/${slug(area)}/novo?familia=${familyId}&ok=1`);
+}
+
+// Espaço Social: além do atendimento, revisa a situação social da família (renda, moradia,
+// benefícios, notas). Tudo na mesma transação, para não ficar um sem o outro.
+export async function registerSocialService(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireServiceArea("SOCIAL");
+  const socialParsed = socialSchema.safeParse(formToObject(formData));
+  const checked = await checkService("SOCIAL", familyId, formData);
+  if (!socialParsed.success) {
+    return {
+      errors: { ...(checked.error?.errors ?? {}), ...fieldErrors(socialParsed.error) },
+      message: "Confira os campos destacados.",
+    };
+  }
+  if (checked.error) return checked.error;
+  const social = socialColumns(socialParsed.data);
+
+  await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select({
+        incomeRange: families.incomeRange,
+        housing: families.housing,
+        governmentBenefits: families.governmentBenefits,
+        socialNotes: families.socialNotes,
+      })
+      .from(families)
+      .where(eq(families.id, familyId))
+      .for("update");
+    const [row] = await tx
+      .insert(services)
+      .values({ ...checked.row, userId: user.id })
+      .returning({ id: services.id });
+    await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area: "SOCIAL", familyId } }, tx);
+    if (before && socialChanged(before, social)) {
+      await tx
+        .update(families)
+        .set({ ...social, socialUpdatedAt: new Date(), socialUpdatedBy: user.id })
+        .where(eq(families.id, familyId));
+      // Sem os valores: são dados sociais.
+      await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { social: true } }, tx);
+    }
+  });
+
+  revalidatePath("/atendimentos/social");
+  revalidatePath(`/familias/${familyId}`);
+  redirect(`/atendimentos/social/novo?familia=${familyId}&ok=1`);
 }
 
 export async function createServiceType(area: ServiceArea, _state: FormState, formData: FormData): Promise<FormState> {

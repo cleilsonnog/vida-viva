@@ -1,6 +1,6 @@
 // Rótulos em português para os enums do banco. Mantém as telas consistentes.
 
-export const AREAS = ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA"] as const;
+export const AREAS = ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL"] as const;
 export type Area = (typeof AREAS)[number];
 
 export const AREA_LABELS: Record<Area, string> = {
@@ -11,10 +11,11 @@ export const AREA_LABELS: Record<Area, string> = {
   SAUDE: "Saúde",
   JURIDICO: "Assistência jurídica",
   BELEZA: "Espaço Beleza",
+  SOCIAL: "Espaço Social",
 };
 
 // Áreas de atendimento (sem estoque). A URL usa o nome em minúsculas.
-export const SERVICE_AREAS = ["SAUDE", "JURIDICO", "BELEZA"] as const;
+export const SERVICE_AREAS = ["SAUDE", "JURIDICO", "BELEZA", "SOCIAL"] as const;
 export type ServiceArea = (typeof SERVICE_AREAS)[number];
 
 export function parseServiceArea(slug: string): ServiceArea | null {
@@ -196,6 +197,7 @@ export const AREA_COLORS: Record<Area, string> = {
   SAUDE: "var(--color-area-saude)",
   JURIDICO: "var(--color-area-juridico)",
   BELEZA: "var(--color-area-beleza)",
+  SOCIAL: "var(--color-area-social)",
 };
 
 // Programa de cestas: a família é indicada (em avaliação) e o coordenador ativa, pausa ou encerra.

@@ -115,7 +115,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
 
           <Card className="space-y-4">
             <h2 className="text-lg font-medium">Situação social</h2>
-            <p className="text-sm text-stone-600">Visível apenas para a equipe de cadastro e acompanhamento.</p>
+            <p className="text-sm text-stone-600">Visível apenas para a equipe de cadastro e do Espaço Social. Se não der tempo agora, o Espaço Social completa depois.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Renda familiar" htmlFor="incomeRange">
                 <Select id="incomeRange" name="incomeRange" options={INCOME_LABELS} defaultValue="NAO_INFORMADO" />

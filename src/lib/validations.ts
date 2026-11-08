@@ -148,6 +148,15 @@ export const registrationSchema = z.object({
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
+// Situação social: editada na ficha (CADASTRO) e no atendimento do Espaço Social.
+export const socialSchema = z.object({
+  incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
+  housing: optionalEnum(HOUSING),
+  ...benefitFields,
+  socialNotes: optionalText(2000),
+});
+export type SocialInput = z.infer<typeof socialSchema>;
+
 export const familySchema = z.object({
   phone,
   street: optionalText(120),
@@ -155,10 +164,7 @@ export const familySchema = z.object({
   neighborhood: optionalText(80),
   city: optionalText(80),
   reference: optionalText(200),
-  incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
-  housing: optionalEnum(HOUSING),
-  ...benefitFields,
-  socialNotes: optionalText(2000),
+  ...socialSchema.shape,
   markComplete: checkbox,
 });
 export type FamilyInput = z.infer<typeof familySchema>;

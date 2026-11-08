@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { families, followUps, people } from "@/db/schema";
-import { hasArea, type CurrentUser } from "../auth";
+import { canSeeSocial, hasArea, type CurrentUser } from "../auth";
 import { maskCpf, normalizeName, onlyDigits } from "../text";
 
 export type FamilySummary = {
@@ -82,13 +82,15 @@ export async function findPersonByCpf(cpf: string) {
   });
 }
 
-// Ficha completa. Dados sociais e CPF inteiro só para quem é da área de CADASTRO.
+// Ficha completa. Dados sociais só para CADASTRO e Espaço Social; CPF inteiro só para CADASTRO.
 export async function getFamily(id: string, user: CurrentUser) {
-  const canSeeSocial = hasArea(user, "CADASTRO");
+  const seeSocial = canSeeSocial(user);
+  const seeCpf = hasArea(user, "CADASTRO");
 
-  const family = await db.query.families.findFirst({
+  const found = await db.query.families.findFirst({
     where: eq(families.id, id),
     with: {
+      socialUpdater: { columns: { name: true } },
       people: { orderBy: [desc(people.isResponsible), asc(people.birthDate)] },
       followUps: {
         orderBy: [desc(followUps.date), desc(followUps.createdAt)],
@@ -96,22 +98,28 @@ export async function getFamily(id: string, user: CurrentUser) {
       },
     },
   });
-  if (!family) return null;
+  if (!found) return null;
 
-  if (!canSeeSocial) {
+  const family = seeCpf
+    ? found
+    : // Mascarado aqui, no servidor: o CPF inteiro nem chega ao navegador.
+      { ...found, people: found.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null })) };
+
+  if (!seeSocial) {
     return {
       ...family,
       incomeRange: null,
       housing: null,
       governmentBenefits: null,
       socialNotes: null,
+      socialUpdatedAt: null,
+      socialUpdatedBy: null,
+      socialUpdater: null,
       followUps: [],
-      // Mascarado aqui, no servidor: o CPF inteiro nem chega ao navegador.
-      people: family.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null })),
-      canSeeSocial,
+      canSeeSocial: seeSocial,
     };
   }
-  return { ...family, canSeeSocial };
+  return { ...family, canSeeSocial: seeSocial };
 }
 
 export async function getPerson(familyId: string, personId: string) {

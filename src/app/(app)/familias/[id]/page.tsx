@@ -51,6 +51,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
 
   const responsible = family.people.find((p) => p.isResponsible);
   const canEditFamily = hasArea(user, "CADASTRO");
+  const canSocial = hasArea(user, "SOCIAL");
   const canRemove = isCoordinator(user, "CADASTRO");
   const address = [
     [family.street, family.number].filter(Boolean).join(", "),
@@ -74,11 +75,18 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
             )}
           </div>
         </div>
-        {canEditFamily && (
-          <ButtonLink href={`/familias/${family.id}/editar`} variant="secondary">
-            Editar ficha
-          </ButtonLink>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canSocial && (
+            <ButtonLink href={`/atendimentos/social/novo?familia=${family.id}`} variant="secondary">
+              Atendimento social
+            </ButtonLink>
+          )}
+          {canEditFamily && (
+            <ButtonLink href={`/familias/${family.id}/editar`} variant="secondary">
+              Editar ficha
+            </ButtonLink>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -101,6 +109,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                   <dd className="mt-1 whitespace-pre-line">{family.socialNotes}</dd>
                 </div>
               )}
+              <p className="text-stone-500 sm:col-span-2">
+                {family.socialUpdatedAt
+                  ? `Situação social atualizada em ${formatDate(family.socialUpdatedAt)}${family.socialUpdater ? ` por ${family.socialUpdater.name}` : ""}.`
+                  : "Situação social ainda não revisada."}
+              </p>
             </>
           )}
         </dl>
@@ -242,7 +255,7 @@ async function FamilyDistributions({ familyId, user }: { familyId: string; user:
   );
 }
 
-// Programa de cestas: só CADASTRO e CESTAS veem (o motivo da indicação é dado social).
+// Programa de cestas: só CADASTRO, CESTAS e Espaço Social veem (o motivo da indicação é dado social).
 async function BasketProgram({ familyId, user }: { familyId: string; user: CurrentUser }) {
   const list = await listFamilyEnrollments(familyId);
   const open = list.find((e) => e.status !== "ENCERRADA");

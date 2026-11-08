@@ -79,9 +79,15 @@ export async function requireServiceArea(area: ServiceArea, opts: { coordinator?
   return requireArea(area, opts);
 }
 
-// Programa de cestas: CADASTRO indica e acompanha junto com CESTAS; coordenador de qualquer uma decide.
+// Situação social da família (renda, moradia, benefícios, notas e acompanhamentos): CADASTRO e Espaço Social.
+export function canSeeSocial(user: CurrentUser): boolean {
+  return hasArea(user, "CADASTRO") || hasArea(user, "SOCIAL");
+}
+
+// Programa de cestas: CADASTRO e Espaço Social indicam e acompanham junto com CESTAS;
+// decidir fica com coordenador de CADASTRO ou CESTAS.
 export function canSeeBasketProgram(user: CurrentUser): boolean {
-  return hasArea(user, "CADASTRO") || hasArea(user, "CESTAS");
+  return hasArea(user, "CADASTRO") || hasArea(user, "CESTAS") || hasArea(user, "SOCIAL");
 }
 
 export function canDecideBasketProgram(user: CurrentUser): boolean {
