@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
+import { SupportButton } from "@/components/support-button";
 import { Separator } from "@/components/shadcn/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/shadcn/sidebar";
 import { hasArea, reportAreas, requireUser } from "@/lib/auth";
@@ -21,8 +22,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <EventBadge />
           </Suspense>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</main>
+        {/* Folga embaixo para o botão de WhatsApp não cobrir o fim da página. */}
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">{children}</main>
       </SidebarInset>
+      <Suspense>
+        <SupportLoader />
+      </Suspense>
     </SidebarProvider>
   );
 }
@@ -60,4 +65,14 @@ async function EventBadge() {
       </span>
     </span>
   );
+}
+
+// WhatsApp de quem recebe as dúvidas: SUPPORT_WHATSAPP no ambiente (só dígitos, com 55 e DDD).
+// Sem ele, o botão não aparece.
+async function SupportLoader() {
+  // Usuário antes do ambiente: a leitura fica no pedido, não congelada no build.
+  const user = await requireUser();
+  const phone = (process.env.SUPPORT_WHATSAPP ?? "").replace(/\D/g, "");
+  if (phone.length < 12 || phone.length > 13) return null;
+  return <SupportButton phone={phone} userName={user.name.split(" ")[0]} />;
 }
