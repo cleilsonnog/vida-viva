@@ -107,9 +107,35 @@ export async function requireAdmin() {
   return user;
 }
 
+// Áreas que a pessoa coordena (admin: todas).
+export function coordinatedAreas(user: CurrentUser): Area[] {
+  return user.isAdmin ? [...AREAS_ALL] : user.areas.filter((a) => a.role === "COORDENADOR").map((a) => a.area);
+}
+
 // Relatórios: admin vê tudo; coordenador vê as áreas que coordena.
 export function reportAreas(user: CurrentUser): Area[] {
-  return user.isAdmin ? [...AREAS_ALL] : user.areas.filter((a) => a.role === "COORDENADOR").map((a) => a.area);
+  return coordinatedAreas(user);
+}
+
+// Equipe: o coordenador inclui voluntários na área dele. A área chega do navegador (bind): confere.
+export async function requireTeamArea(area: Area) {
+  const user = await requireUser();
+  if (!(AREAS_ALL as readonly string[]).includes(area) || !isCoordinator(user, area)) redirect("/sem-acesso");
+  return user;
+}
+
+// Senha de outra pessoa: só de quem é apenas voluntário, e só em áreas que o coordenador coordena.
+// Assim ninguém usa a equipe para tomar a conta de um admin ou de outro coordenador.
+export function canManageMember(
+  coordinator: CurrentUser,
+  member: { id: string; isAdmin: boolean; areas: { area: Area; role: AreaRole }[] },
+): boolean {
+  return (
+    member.id !== coordinator.id &&
+    !member.isAdmin &&
+    member.areas.length > 0 &&
+    member.areas.every((a) => a.role === "VOLUNTARIO" && isCoordinator(coordinator, a.area))
+  );
 }
 
 export async function requireReports() {

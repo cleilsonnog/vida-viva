@@ -188,6 +188,12 @@ export const userSchema = z.object({
   areas: z.array(z.object({ area: z.enum(AREAS), role: z.enum(AREA_ROLES) })),
 });
 
+// Coordenador incluindo alguém na equipe: só nome e e-mail (sempre como voluntário da área dele).
+export const teamMemberSchema = z.object({
+  name: fullName,
+  email: z.email("E-mail inválido").trim().toLowerCase(),
+});
+
 export const userUpdateSchema = userSchema.extend({
   active: checkbox,
 });

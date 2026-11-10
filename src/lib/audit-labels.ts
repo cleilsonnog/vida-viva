@@ -21,6 +21,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   CHANGE_PASSWORD: "trocou a própria senha",
   COPY: "copiou",
   RESET_PASSWORD: "gerou senha temporária",
+  ADD_TO_TEAM: "incluiu na equipe da área",
+  REMOVE_FROM_TEAM: "tirou da equipe da área",
 };
 
 export const AUDIT_ENTITIES: Record<string, string> = {
@@ -56,6 +58,10 @@ export function describeAudit(e: Entry): string {
       : AUDIT_ACTIONS[e.action];
   }
   if (e.action === "RESET_PASSWORD") return `gerou senha temporária para ${e.targetUserName ?? "um voluntário"}`;
+  if (e.action === "ADD_TO_TEAM" || e.action === "REMOVE_FROM_TEAM") {
+    const who = e.targetUserName ?? "um voluntário";
+    return e.action === "ADD_TO_TEAM" ? `incluiu ${who} na equipe${area ? ` de ${area}` : ""}` : `tirou ${who} da equipe${area ? ` de ${area}` : ""}`;
+  }
   if (e.entity === "donation_batch" && e.action === "CREATE") {
     const origem = typeof d.import === "string" ? ` pela planilha ${d.import}` : "";
     return `registrou doação de ${d.total ?? "?"} itens${area ? ` em ${area}` : ""}${origem}`;
