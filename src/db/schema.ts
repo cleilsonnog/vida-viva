@@ -173,6 +173,33 @@ export const families = pgTable(
   (t) => [index("families_phone_idx").on(t.phone)],
 );
 
+// Presença da família no evento (check-in). Uma por família por evento. Vem da recepção ("Marcar
+// presença") ou sozinha quando há cadastro, entrega ou atendimento no evento.
+export const attendances = pgTable(
+  "attendances",
+  {
+    familyId: uuid("family_id")
+      .notNull()
+      .references(() => families.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    // Quantas pessoas da família vieram (opcional; família de uma pessoa já entra com 1).
+    peopleCount: integer("people_count"),
+    // RECEPCAO | CADASTRO | ENTREGA | ATENDIMENTO: por onde a presença foi marcada primeiro.
+    via: text("via").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.familyId, t.eventId] }),
+    index("attendances_event_idx").on(t.eventId),
+    check("attendances_people_count_range", sql`${t.peopleCount} between 1 and 99`),
+  ],
+);
+
 export const people = pgTable(
   "people",
   {
