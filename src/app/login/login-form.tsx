@@ -11,8 +11,9 @@ export function LoginForm() {
 
   return (
     <ActionForm action={action} className="space-y-4">
-      <Field label="E-mail" htmlFor="email" errors={state?.errors?.email}>
-        <Input id="email" name="email" type="email" autoComplete="username" required />
+      <Field label="E-mail ou login" htmlFor="email" errors={state?.errors?.email}>
+        {/* type="text": quem não tem e-mail digita só "nome.sobrenome". */}
+        <Input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required />
       </Field>
       <Field label="Senha" htmlFor="password" errors={state?.errors?.password}>
         <PasswordInput

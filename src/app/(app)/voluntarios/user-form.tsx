@@ -5,11 +5,14 @@ import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { AREA_LABELS, AREA_ROLE_LABELS, AREAS, type Area, type AreaRole } from "@/lib/constants";
 import type { UserFormState } from "./actions";
+import { InternalLoginButton } from "@/components/internal-login-button";
+import { formatPhone } from "@/lib/text";
 import { TempPassword } from "./temp-password";
 
 type User = {
   name: string;
   email: string;
+  phone: string | null;
   isAdmin: boolean;
   active: boolean;
   areas: { area: Area; role: AreaRole }[];
@@ -49,6 +52,10 @@ export function UserForm({
         </Field>
         <Field label="E-mail (usado para entrar)" htmlFor="email" errors={e.email}>
           <Input id="email" name="email" type="email" required defaultValue={user?.email} />
+        </Field>
+        {!user && <InternalLoginButton nameId="name" emailId="email" />}
+        <Field label="Telefone (WhatsApp)" htmlFor="phone" errors={e.phone} hint="Com DDD. Para a coordenação acionar o voluntário.">
+          <Input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="off" required={!user} defaultValue={user?.phone ? formatPhone(user.phone) : undefined} />
         </Field>
         {!user && (
           <p className="text-sm text-stone-600">

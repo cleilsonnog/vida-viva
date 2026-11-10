@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Badge, Card, Loading, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { canManageMember, coordinatedAreas, requireUser } from "@/lib/auth";
 import { AREA_LABELS, areaSlug, parseArea } from "@/lib/constants";
 import { listTeam } from "@/lib/data/team";
+import { formatPhone } from "@/lib/text";
 import { addTeamMember, removeTeamMember, resetTeamPassword } from "./actions";
 import { AddMemberForm } from "./add-member-form";
 import { MemberActions } from "./member-actions";
@@ -33,6 +34,11 @@ async function Team({ searchParams }: PageProps<"/equipe">) {
       <PageHeader
         title="Minha equipe"
         description="Inclua os voluntários da sua área. Cada um recebe uma senha temporária e cria a própria no primeiro acesso."
+        actions={
+          <ButtonLink href="/imprimir/voluntarios" variant="secondary">
+            Imprimir folha de cadastro
+          </ButtonLink>
+        }
       />
 
       {areas.length > 1 && (
@@ -78,6 +84,19 @@ async function Team({ searchParams }: PageProps<"/equipe">) {
                     {m.id === user.id && <Badge>Você</Badge>}
                   </p>
                   <p className="text-sm break-all text-stone-600">{m.email}</p>
+                  {m.phone ? (
+                    <p className="text-sm">
+                      <a href={`tel:${m.phone}`} className="text-brand-800 underline underline-offset-2">
+                        {formatPhone(m.phone)}
+                      </a>
+                      {" · "}
+                      <a href={`https://wa.me/55${m.phone}`} target="_blank" rel="noopener noreferrer" className="text-brand-800 underline underline-offset-2">
+                        WhatsApp
+                      </a>
+                    </p>
+                  ) : (
+                    <p className="text-sm text-stone-500">Sem telefone</p>
+                  )}
                   {m.areas.length > 1 && (
                     <p className="text-sm text-stone-500">
                       Também em:{" "}

@@ -36,6 +36,7 @@ export async function listSchedule(eventId: string, areas: Area[]) {
       name: users.name,
       freeName: volunteerAssignments.name,
       phone: volunteerAssignments.phone,
+      userPhone: users.phone,
       startTime: volunteerAssignments.startTime,
       endTime: volunteerAssignments.endTime,
     })
@@ -58,7 +59,8 @@ export async function listSchedule(eventId: string, areas: Area[]) {
         id: p.id,
         userId: p.userId,
         name: p.name ?? p.freeName ?? "",
-        phone: p.phone,
+        // Com login, o telefone do cadastro do voluntário (se não digitaram outro na escala).
+        phone: p.phone ?? p.userPhone,
         startTime: hhmm(p.startTime),
         endTime: hhmm(p.endTime),
       })),

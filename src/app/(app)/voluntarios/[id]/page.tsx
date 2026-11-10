@@ -28,7 +28,7 @@ async function EditUser({ params }: { params: PageProps<"/voluntarios/[id]">["pa
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const user = await db.query.users.findFirst({
     where: eq(users.id, id),
-    columns: { id: true, name: true, email: true, isAdmin: true, active: true },
+    columns: { id: true, name: true, email: true, phone: true, isAdmin: true, active: true },
     with: { areas: { columns: { area: true, role: true } } },
   });
   if (!user) notFound();

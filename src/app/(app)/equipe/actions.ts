@@ -19,11 +19,11 @@ export async function addTeamMember(area: Area, _state: UserFormState, formData:
   const coordinator = await requireTeamArea(area);
   const parsed = teamMemberSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
-  const { name, email } = parsed.data;
+  const { name, email, phone } = parsed.data;
 
   const existing = await db.query.users.findFirst({
     where: eq(users.email, email),
-    columns: { id: true, name: true, active: true },
+    columns: { id: true, name: true, active: true, phone: true },
     with: { areas: { columns: { area: true } } },
   });
 
@@ -34,6 +34,8 @@ export async function addTeamMember(area: Area, _state: UserFormState, formData:
     }
     await db.transaction(async (tx) => {
       await tx.insert(userAreas).values({ userId: existing.id, area, role: "VOLUNTARIO" }).onConflictDoNothing();
+      // Conta antiga sem telefone: aproveita o informado. Telefone já gravado não é trocado por aqui.
+      if (!existing.phone) await tx.update(users).set({ phone }).where(eq(users.id, existing.id));
       await audit({ userId: coordinator.id, action: "ADD_TO_TEAM", entity: "user", entityId: existing.id, details: { area } }, tx);
     });
     revalidatePath("/equipe");
@@ -48,7 +50,7 @@ export async function addTeamMember(area: Area, _state: UserFormState, formData:
     await db.transaction(async (tx) => {
       const [user] = await tx
         .insert(users)
-        .values({ name, email, passwordHash: await bcrypt.hash(tempPassword, 10), mustChangePassword: true })
+        .values({ name, email, phone, passwordHash: await bcrypt.hash(tempPassword, 10), mustChangePassword: true })
         .returning({ id: users.id });
       await tx.insert(userAreas).values({ userId: user.id, area, role: "VOLUNTARIO" });
       await audit(

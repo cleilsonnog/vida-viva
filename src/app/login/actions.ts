@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { loginToEmail } from "@/lib/login";
 import { clearLimit, clientIp, hit, isLimited, LIMITS, waitMessage } from "@/lib/rate-limit";
 import { createSession, deleteSession, readSession } from "@/lib/session";
 import { fieldErrors, loginSchema, type FormState } from "@/lib/validations";
@@ -16,7 +17,8 @@ const DUMMY_HASH = "$2b$10$L9mMA0CnlMDovMpmbTC7GeCtUSz8DUrSukgpA92WVVIEfrIkqhrrO
 
 export async function login(_state: FormState, formData: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse({
-    email: formData.get("email"),
+    // Quem não tem e-mail entra só com "nome.sobrenome".
+    email: loginToEmail(String(formData.get("email") ?? "")),
     password: formData.get("password"),
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };

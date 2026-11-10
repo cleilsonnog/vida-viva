@@ -7,6 +7,7 @@ import { users } from "@/db/schema";
 import { Badge, ButtonLink, Loading, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { AREA_LABELS } from "@/lib/constants";
+import { formatPhone } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Voluntários" };
 
@@ -16,7 +17,14 @@ export default function UsersPage() {
       <PageHeader
         title="Voluntários"
         description="Quem acessa a plataforma e em quais áreas."
-        actions={<ButtonLink href="/voluntarios/novo">Novo voluntário</ButtonLink>}
+        actions={
+          <>
+            <ButtonLink href="/imprimir/voluntarios" variant="secondary">
+              Imprimir folha de cadastro
+            </ButtonLink>
+            <ButtonLink href="/voluntarios/novo">Novo voluntário</ButtonLink>
+          </>
+        }
       />
       <Suspense fallback={<Loading />}>
         <UserList />
@@ -28,7 +36,7 @@ export default function UsersPage() {
 async function UserList() {
   await requireAdmin();
   const list = await db.query.users.findMany({
-    columns: { id: true, name: true, email: true, isAdmin: true, active: true },
+    columns: { id: true, name: true, email: true, phone: true, isAdmin: true, active: true },
     with: { areas: true },
     orderBy: asc(users.name),
   });
@@ -45,6 +53,7 @@ async function UserList() {
             </div>
             <p className="text-sm text-stone-600">
               {u.email}
+              {u.phone && ` · ${formatPhone(u.phone)}`}
               {u.areas.length > 0 &&
                 ` · ${u.areas
                   .map((a) => `${AREA_LABELS[a.area]}${a.role === "COORDENADOR" ? " (coord.)" : ""}`)

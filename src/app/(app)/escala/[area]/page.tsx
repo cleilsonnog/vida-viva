@@ -165,7 +165,8 @@ async function AreaSchedule({ params, searchParams }: PageProps<"/escala/[area]"
                           <span className="rounded-md bg-brand-50 px-2 py-0.5 font-semibold tabular-nums text-brand-800 ring-1 ring-brand-200">
                             {formatTimeRange(p.startTime, p.endTime)}
                           </span>
-                          {p.phone && <span>{formatPhone(p.phone)}</span>}
+                          {/* Telefone é dado pessoal: só o coordenador (como na impressão). */}
+                          {canEdit && p.phone && <span>{formatPhone(p.phone)}</span>}
                         </p>
                         {conflicts.length > 0 && (
                           <p className="text-sm text-amber-800">Mesmo horário em: {conflicts.join(", ")}</p>

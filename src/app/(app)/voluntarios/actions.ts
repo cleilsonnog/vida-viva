@@ -1,15 +1,16 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { eq, sql } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { userAreas, users } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { requireAdmin } from "@/lib/auth";
+import { coordinatedAreas, requireAdmin, requireUser } from "@/lib/auth";
 import { AREAS } from "@/lib/constants";
 import { isUniqueViolation } from "@/lib/forms";
+import { INTERNAL_EMAIL_DOMAIN, loginBaseFor } from "@/lib/login";
 import { generateTemporaryPassword } from "@/lib/password";
 import { fieldErrors, userSchema, userUpdateSchema, type FormState } from "@/lib/validations";
 
@@ -18,6 +19,7 @@ function readForm(formData: FormData) {
   return {
     name: formData.get("name"),
     email: formData.get("email"),
+    phone: formData.get("phone"),
     isAdmin: formData.get("isAdmin"),
     active: formData.get("active"),
     areas: AREAS.flatMap((area) => {
@@ -119,4 +121,22 @@ export async function resetPassword(userId: string): Promise<UserFormState> {
   });
   if (!user) return { message: "Voluntário não encontrado." };
   return { ok: true, tempPassword, email: user.email };
+}
+
+// Voluntário sem e-mail: sugere o primeiro "nome.sobrenome[N]@vidaviva.local" livre.
+// Só admin e coordenadores (quem cadastra voluntário) podem perguntar.
+export async function suggestLogin(name: string): Promise<string | null> {
+  const user = await requireUser();
+  if (!user.isAdmin && coordinatedAreas(user).length === 0) return null;
+  const base = loginBaseFor(name);
+  if (!base) return null;
+  const taken = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(like(users.email, `${base}%@${INTERNAL_EMAIL_DOMAIN}`));
+  const used = new Set(taken.map((t) => t.email));
+  for (let n = 1; ; n++) {
+    const email = `${base}${n === 1 ? "" : n}@${INTERNAL_EMAIL_DOMAIN}`;
+    if (!used.has(email)) return email;
+  }
 }

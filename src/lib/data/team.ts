@@ -8,7 +8,7 @@ import type { Area } from "../constants";
 export async function listTeam(area: Area) {
   const list = await db.query.users.findMany({
     where: inArray(users.id, db.select({ id: userAreas.userId }).from(userAreas).where(eq(userAreas.area, area))),
-    columns: { id: true, name: true, email: true, isAdmin: true, active: true },
+    columns: { id: true, name: true, email: true, phone: true, isAdmin: true, active: true },
     with: { areas: { columns: { area: true, role: true } } },
     orderBy: asc(users.name),
   });

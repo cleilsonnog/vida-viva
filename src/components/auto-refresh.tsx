@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 // Atualiza os números da página sozinho (tela aberta na coordenação no dia de ação).
 // Só com a aba visível, para não gastar bateria, internet e consultas ao banco à toa.
-export function AutoRefresh({ seconds = 300 }: { seconds?: number }) {
+export function AutoRefresh({ seconds = 120 }: { seconds?: number }) {
   const router = useRouter();
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
   const lastRef = useRef(0);

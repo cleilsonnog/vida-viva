@@ -100,6 +100,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  // Só dígitos, com DDD: para a coordenação acionar o voluntário. Contas antigas ficam sem.
+  phone: text("phone"),
   passwordHash: text("password_hash").notNull(),
   isAdmin: boolean("is_admin").notNull().default(false),
   // Sobe ao trocar/resetar a senha: invalida as sessões abertas (ver lib/session.ts).

@@ -98,7 +98,7 @@ const benefitFields = {
 };
 
 export const loginSchema = z.object({
-  email: z.email("E-mail inválido").trim().toLowerCase(),
+  email: z.email("E-mail ou login inválido").trim().toLowerCase(),
   password: z.string().min(1, "Informe a senha").max(200, "Senha muito longa"),
 });
 
@@ -180,18 +180,23 @@ export const enrollmentSchema = z.object({
   reason: optionalText(500),
 });
 
+// Voluntário novo precisa de telefone (a coordenação aciona). Na edição pode ficar vazio: contas antigas não têm.
+const requiredPhone = phone.refine((v) => !!v, "Informe o telefone com DDD");
+
 // A senha não vem do formulário: o sistema gera uma temporária (ver lib/password.ts).
 export const userSchema = z.object({
   name: fullName,
   email: z.email("E-mail inválido").trim().toLowerCase(),
+  phone: requiredPhone,
   isAdmin: checkbox,
   areas: z.array(z.object({ area: z.enum(AREAS), role: z.enum(AREA_ROLES) })),
 });
 
-// Coordenador incluindo alguém na equipe: só nome e e-mail (sempre como voluntário da área dele).
+// Coordenador incluindo alguém na equipe: nome, e-mail e telefone (sempre como voluntário da área dele).
 export const teamMemberSchema = z.object({
   name: fullName,
   email: z.email("E-mail inválido").trim().toLowerCase(),
+  phone: requiredPhone,
 });
 
 // Check-in: quantas pessoas da família vieram (em branco = não informado).
@@ -201,6 +206,7 @@ export const checkInSchema = z.object({
 });
 
 export const userUpdateSchema = userSchema.extend({
+  phone,
   active: checkbox,
 });
 
