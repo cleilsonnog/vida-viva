@@ -1,7 +1,8 @@
 import "server-only";
-import { and, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  attendances,
   basketEnrollments,
   categories,
   distributionLines,
@@ -12,6 +13,7 @@ import {
   stockMovements,
 } from "@/db/schema";
 import type { StockArea } from "../constants";
+import { countReturningByEvent } from "./attendance";
 import { todayIso } from "../text";
 
 // Números e séries do painel da página inicial. Sempre filtrados pelas áreas de quem vê.
@@ -24,12 +26,13 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
   const month = `${today.slice(0, 7)}-01`;
   const inAreas = areas.length ? inArray(distributions.area, areas) : none;
 
+  // Presença no evento ativo (todas as áreas): famílias e pessoas informadas.
   const [served] = eventId
     ? await db
-        .select({ n: sql<number>`count(distinct ${distributions.familyId})::int` })
-        .from(distributions)
-        .where(and(eq(distributions.eventId, eventId), inAreas))
-    : [{ n: 0 }];
+        .select({ n: count(), people: sql<number>`coalesce(sum(${attendances.peopleCount}), 0)::int` })
+        .from(attendances)
+        .where(eq(attendances.eventId, eventId))
+    : [{ n: 0, people: 0 }];
 
   const [deliveredToday] = await db
     .select({ n: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int` })
@@ -62,7 +65,7 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
     baskets = { delivered: d.n, enrolled: e.n };
   }
 
-  return { served: served.n, deliveredToday: deliveredToday.n, donatedMonth: donatedMonth.n, baskets };
+  return { served: served.n, servedPeople: served.people, deliveredToday: deliveredToday.n, donatedMonth: donatedMonth.n, baskets };
 }
 
 // Semanas (segunda a domingo) das últimas N, inclusive a atual, como "AAAA-MM-DD" da segunda.
@@ -149,17 +152,8 @@ export async function getNewByEvent(limit = 6) {
     .from(families)
     .where(inArray(families.firstEventId, ids))
     .groupBy(families.firstEventId);
-  const back = await db
-    .select({ eventId: distributions.eventId, n: sql<number>`count(distinct ${distributions.familyId})::int` })
-    .from(distributions)
-    .innerJoin(families, eq(families.id, distributions.familyId))
-    .where(
-      and(
-        inArray(distributions.eventId, ids),
-        or(isNull(families.firstEventId), sql`${families.firstEventId} <> ${distributions.eventId}`),
-      ),
-    )
-    .groupBy(distributions.eventId);
+  // Voltaram = presentes no evento (check-in, entrega ou atendimento) que já tinham cadastro antes.
+  const back = await countReturningByEvent(ids);
   return list.reverse().map((e) => ({
     event: e.name.replace(/\s*\(demo\)$/, ""),
     date: e.date,

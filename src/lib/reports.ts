@@ -15,7 +15,8 @@ import {
   surveyResponses,
 } from "@/db/schema";
 import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
-import { AREA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
+import { AREA_LABELS, ATTENDANCE_VIA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
+import { getAttendanceSummary } from "./data/attendance";
 import { getBoothSummary } from "./data/booths";
 import { getStockBalance, listCategories } from "./data/stock";
 import { SURVEY_AGE, SURVEY_HEARD_FROM, SURVEY_HELPED, SURVEY_RATING, SURVEY_WAIT, SURVEY_YES_NO } from "./survey";
@@ -189,12 +190,17 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
     : [];
   const boothTable: Cell[][] = boothRows.map((b) => [b.name, b.sent, b.back, b.given, b.children]);
 
+  // Presença (check-in): todas as áreas juntas, só números.
+  const att = await getAttendanceSummary(eventId);
+
   const svc = await servicesTable(user, sql`${services.eventId} = ${eventId}`);
 
   return {
     title: event.name,
     subtitle: `Evento de ${formatDate(event.date)}`,
     tiles: [
+      { label: "Famílias presentes", value: att.families },
+      { label: "Pessoas presentes (informado)", value: att.people },
       { label: "Famílias atendidas", value: totals.families },
       { label: "Pessoas atendidas", value: totals.people },
       { label: "Itens entregues", value: delivered },
@@ -208,6 +214,18 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
         : []),
     ],
     tables: [
+      {
+        title: "Presença",
+        columns: [{ label: "Descrição" }, { label: "Quantidade", numeric: true }],
+        rows: [
+          ["Famílias presentes", att.families],
+          ["Primeira vez (cadastradas neste evento)", att.newFamilies],
+          ["Já cadastradas que voltaram", att.returning],
+          ["Pessoas presentes (somando o informado)", att.people],
+          ["Famílias sem o número de pessoas", att.withoutCount],
+          ...att.byVia.map((v): Cell[] => [`Presença marcada por: ${ATTENDANCE_VIA_LABELS[v.via] ?? v.via}`, v.n]),
+        ],
+      },
       ...(svc ? [svc.table] : []),
       ...(boothRows.length
         ? [

@@ -103,6 +103,8 @@ async function clear() {
       await tx.delete(schema.distributions).where(inArray(schema.distributions.userId, demoUsers));
       await tx.delete(schema.donationBatches).where(inArray(schema.donationBatches.userId, demoUsers));
       await tx.delete(schema.followUps).where(inArray(schema.followUps.userId, demoUsers));
+      // Presença marcada por um login de demonstração em família real (as da demo saem junto com elas).
+      await tx.delete(schema.attendances).where(inArray(schema.attendances.userId, demoUsers));
       await tx.delete(schema.services).where(inArray(schema.services.userId, demoUsers));
       await tx.delete(schema.surveyResponses).where(inArray(schema.surveyResponses.userId, demoUsers));
       if (families.length) await tx.delete(schema.families).where(inArray(schema.families.id, families));
@@ -703,6 +705,28 @@ async function populate() {
         .set({ socialUpdatedAt: at(today), socialUpdatedBy: U.sonia })
         .where(inArray(schema.families.id, visited.map((f) => f.id)));
     }
+
+    // Presença (check-in) das famílias da demo: quem foi cadastrado, recebeu entrega ou atendimento no
+    // evento. Número de pessoas em 2 de cada 3 famílias (pela ficha, sem sorteio).
+    const demoFamilies = sql`(select ${schema.families.id} from ${schema.families} where ${schema.families.createdBy} in (select ${schema.users.id} from ${schema.users} where ${schema.users.email} like ${"%" + DOMAIN}))`;
+    await tx.execute(sql`
+      insert into ${schema.attendances} (family_id, event_id, people_count, via, user_id, created_at, updated_at)
+      select distinct on (src.family_id, src.event_id) src.family_id, src.event_id,
+             case when f.code % 3 = 0 then null
+                  else least(99, (select count(*) from ${schema.people} p where p.family_id = src.family_id))::int end,
+             src.via, src.user_id, src.created_at, src.created_at
+      from (
+        select id as family_id, first_event_id as event_id, 'CADASTRO' as via, created_by as user_id, created_at, 1 as prio
+          from ${schema.families} where first_event_id is not null and created_by is not null
+        union all
+        select family_id, event_id, 'ENTREGA', user_id, created_at, 2 from ${schema.distributions} where event_id is not null
+        union all
+        select family_id, event_id, 'ATENDIMENTO', user_id, created_at, 3 from ${schema.services} where event_id is not null
+      ) src
+      join ${schema.families} f on f.id = src.family_id
+      where src.family_id in ${demoFamilies}
+      order by src.family_id, src.event_id, src.prio, src.created_at
+      on conflict do nothing`);
 
     // Por último: o sorteio da pesquisa não altera o dos dados acima.
     const appliers = Object.values(U);

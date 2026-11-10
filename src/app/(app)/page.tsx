@@ -236,9 +236,15 @@ async function Tiles({
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Tile
-        label="Famílias atendidas"
+        label="Famílias presentes"
         value={eventId ? fmt(t.served) : "—"}
-        hint={eventId ? "no evento ativo" : "sem evento ativo"}
+        hint={
+          eventId
+            ? t.servedPeople
+              ? `${fmt(t.servedPeople)} pessoas informadas`
+              : "no evento ativo"
+            : "sem evento ativo"
+        }
         icon={Users}
         color="var(--color-area-cadastro)"
       />

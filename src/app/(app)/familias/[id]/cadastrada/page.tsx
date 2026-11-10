@@ -2,8 +2,11 @@ import { CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PresenceControl } from "@/components/presence-control";
 import { ButtonLink, Loading } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { getPresenceMap } from "@/lib/data/attendance";
+import { getActiveEvent } from "@/lib/data/events";
 import { getFamily } from "@/lib/data/families";
 
 export const metadata: Metadata = { title: "Família cadastrada" };
@@ -24,6 +27,9 @@ async function FamilyCreated({ params }: PageProps<"/familias/[id]/cadastrada">)
   if (!family) notFound();
 
   const responsible = family.people.find((p) => p.isResponsible);
+  // O cadastro já marcou a presença; aqui só falta dizer quantas pessoas vieram.
+  const event = await getActiveEvent();
+  const present = event ? (await getPresenceMap(event.id, [family.id])).get(family.id) : undefined;
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-6 py-6 text-center">
@@ -45,6 +51,13 @@ async function FamilyCreated({ params }: PageProps<"/familias/[id]/cadastrada">)
           {responsible?.fullName ?? "Família sem responsável"}
         </p>
       </div>
+
+      {event && present && family.people.length > 1 && (
+        <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-stone-200 bg-white p-4">
+          <p className="text-stone-700">Quantas pessoas da família vieram hoje?</p>
+          <PresenceControl familyId={family.id} members={family.people.length} present={present} size="lg" askCountNow />
+        </div>
+      )}
 
       <div className="flex w-full flex-col gap-3">
         <ButtonLink href={`/familias/${family.id}`} className="min-h-14 w-full text-lg">

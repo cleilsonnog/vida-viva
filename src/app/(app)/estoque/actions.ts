@@ -16,6 +16,7 @@ import {
   people,
   stockMovements,
 } from "@/db/schema";
+import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
 import { isCoordinator, requireStockArea } from "@/lib/auth";
 import { basketBlockReason, describeVariant, stockAreaSlug, type StockArea } from "@/lib/constants";
@@ -426,6 +427,7 @@ export async function deliver(
           notes: input.notes,
         })
         .returning({ id: distributions.id });
+      await markPresent(tx, { familyId, eventId: event?.id, userId: user.id, via: "ENTREGA" });
 
       await tx
         .insert(distributionLines)

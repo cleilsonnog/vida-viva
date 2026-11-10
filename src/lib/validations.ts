@@ -194,6 +194,12 @@ export const teamMemberSchema = z.object({
   email: z.email("E-mail inválido").trim().toLowerCase(),
 });
 
+// Check-in: quantas pessoas da família vieram (em branco = não informado).
+export const checkInSchema = z.object({
+  familyId: z.uuid(),
+  peopleCount: z.union([z.null(), z.number().int("Use número inteiro").min(1, "Mínimo 1").max(99, "No máximo 99")]),
+});
+
 export const userUpdateSchema = userSchema.extend({
   active: checkbox,
 });

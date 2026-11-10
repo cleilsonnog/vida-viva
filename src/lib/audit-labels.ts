@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   COPY: "copiou",
   RESET_PASSWORD: "gerou senha temporária",
   ADD_TO_TEAM: "incluiu na equipe da área",
+  CHECK_IN: "marcou presença",
+  UNDO_CHECK_IN: "desmarcou presença",
   REMOVE_FROM_TEAM: "tirou da equipe da área",
 };
 
@@ -92,6 +94,10 @@ export function describeAudit(e: Entry): string {
   if (e.entity === "stock_movement") {
     const qty = typeof d.quantity === "number" ? ` (${d.quantity > 0 ? "+" : ""}${d.quantity})` : "";
     return `${AUDIT_ACTIONS[e.action] ?? e.action}${qty}`;
+  }
+  if (e.action === "CHECK_IN" || e.action === "UNDO_CHECK_IN") {
+    const n = typeof d.peopleCount === "number" ? ` (${d.peopleCount} ${d.peopleCount === 1 ? "pessoa" : "pessoas"})` : "";
+    return `${e.action === "CHECK_IN" ? "marcou" : "desmarcou"} a presença de uma família${n}`;
   }
   if (e.entity === "user" && e.targetUserName) return `${AUDIT_ACTIONS[e.action] ?? e.action} o voluntário ${e.targetUserName}`;
   if (e.entity === "person" && e.action === "DELETE" && typeof d.fullName === "string") {

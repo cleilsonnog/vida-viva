@@ -4,7 +4,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { families, followUps, people } from "@/db/schema";
+import { attendances, distributions, families, followUps, people, services } from "@/db/schema";
+import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
 import { joinBenefits } from "@/lib/benefits";
 import { hasArea, requireArea, requireUser } from "@/lib/auth";
@@ -15,6 +16,7 @@ import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/fo
 import { socialChanged, socialColumns } from "@/lib/social";
 import { normalizeName } from "@/lib/text";
 import {
+  checkInSchema,
   familySchema,
   fieldErrors,
   followUpSchema,
@@ -149,6 +151,8 @@ export async function registerFamily(
         { userId: user.id, action: "CREATE", entity: "family", entityId: family.id, details: { quick: !complete } },
         tx,
       );
+      // Depois das pessoas: família de uma pessoa só já entra com 1 presente.
+      await markPresent(tx, { familyId: family.id, eventId: event?.id, userId: user.id, via: "CADASTRO" });
       return { familyId: family.id };
     });
   } catch (error) {
@@ -326,4 +330,58 @@ export async function addFollowUp(
 
   revalidatePath(`/familias/${familyId}`);
   return { ok: true, message: "Acompanhamento registrado." };
+}
+
+export type CheckInResult = { ok: true; peopleCount: number | null } | { ok: false; message: string };
+
+// Recepção: marca a presença no evento ativo (qualquer voluntário). Marcar de novo só atualiza
+// quantas pessoas vieram; em branco não apaga o número já informado.
+export async function checkIn(familyId: string, peopleCount: number | null): Promise<CheckInResult> {
+  const user = await requireUser();
+  const parsed = checkInSchema.safeParse({ familyId, peopleCount });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const event = await getActiveEvent();
+  if (!event) return { ok: false, message: "Sem evento ativo." };
+
+  const count = parsed.data.peopleCount;
+  const row = await db.transaction(async (tx) => {
+    const found = await tx.query.families.findFirst({ where: eq(families.id, familyId), columns: { id: true } });
+    if (!found) return null;
+    await markPresent(tx, { familyId, eventId: event.id, userId: user.id, via: "RECEPCAO" });
+    const [saved] = await tx
+      .update(attendances)
+      // Sem número: só confirma a hora (um set vazio o Drizzle recusa).
+      .set(count !== null ? { peopleCount: count, updatedAt: new Date() } : { updatedAt: new Date() })
+      .where(and(eq(attendances.familyId, familyId), eq(attendances.eventId, event.id)))
+      .returning({ peopleCount: attendances.peopleCount });
+    await audit({ userId: user.id, action: "CHECK_IN", entity: "family", entityId: familyId, details: { peopleCount: saved.peopleCount } }, tx);
+    return saved;
+  });
+  if (!row) return { ok: false, message: "Família não encontrada." };
+  revalidatePath("/familias", "layout");
+  return { ok: true, peopleCount: row.peopleCount };
+}
+
+// Marcou a família errada: desfaz. Se ela já recebeu entrega ou atendimento no evento, a presença é real.
+export async function undoCheckIn(familyId: string): Promise<CheckInResult> {
+  const user = await requireUser();
+  if (!/^[0-9a-f-]{36}$/i.test(familyId)) return { ok: false, message: "Família não encontrada." };
+  const event = await getActiveEvent();
+  if (!event) return { ok: false, message: "Sem evento ativo." };
+
+  const blocked = await db.transaction(async (tx) => {
+    const used =
+      (await tx.$count(distributions, and(eq(distributions.familyId, familyId), eq(distributions.eventId, event.id)))) +
+      (await tx.$count(services, and(eq(services.familyId, familyId), eq(services.eventId, event.id))));
+    if (used > 0) return true;
+    const removed = await tx
+      .delete(attendances)
+      .where(and(eq(attendances.familyId, familyId), eq(attendances.eventId, event.id)))
+      .returning({ familyId: attendances.familyId });
+    if (removed.length) await audit({ userId: user.id, action: "UNDO_CHECK_IN", entity: "family", entityId: familyId }, tx);
+    return false;
+  });
+  if (blocked) return { ok: false, message: "Esta família já recebeu entrega ou atendimento hoje: a presença fica." };
+  revalidatePath("/familias", "layout");
+  return { ok: true, peopleCount: null };
 }

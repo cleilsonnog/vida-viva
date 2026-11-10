@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { families, people, services, serviceTypes } from "@/db/schema";
+import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
 import { requireServiceArea } from "@/lib/auth";
 import type { ServiceArea } from "@/lib/constants";
@@ -56,6 +57,7 @@ export async function registerService(
       .insert(services)
       .values({ ...checked.row, userId: user.id })
       .returning({ id: services.id });
+    await markPresent(tx, { familyId, eventId: checked.row.eventId, userId: user.id, via: "ATENDIMENTO" });
     // A observação não vai para a auditoria: é sigilosa.
     await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area, familyId } }, tx);
   });
@@ -94,6 +96,7 @@ export async function registerSocialService(familyId: string, _state: FormState,
       .insert(services)
       .values({ ...checked.row, userId: user.id })
       .returning({ id: services.id });
+    await markPresent(tx, { familyId, eventId: checked.row.eventId, userId: user.id, via: "ATENDIMENTO" });
     await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area: "SOCIAL", familyId } }, tx);
     if (before && socialChanged(before, social)) {
       await tx

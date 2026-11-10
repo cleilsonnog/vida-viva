@@ -173,6 +173,14 @@ export const MOVEMENT_LABELS = {
   DEVOLUCAO_BARRACA: "Voltou da barraca",
 } as const;
 
+// Por onde a presença da família no evento foi marcada primeiro.
+export const ATTENDANCE_VIA_LABELS: Record<string, string> = {
+  RECEPCAO: "Recepção (marcar presença)",
+  CADASTRO: "Cadastro novo",
+  ENTREGA: "Entrega",
+  ATENDIMENTO: "Atendimento",
+};
+
 // Barracas (brindes saem em quantidade, sem registrar cada criança): por enquanto só no Kids.
 export const BOOTH_AREAS = ["KIDS"] as const satisfies readonly StockArea[];
 export type BoothArea = (typeof BOOTH_AREAS)[number];

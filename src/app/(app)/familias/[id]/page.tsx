@@ -25,11 +25,14 @@ import {
 } from "@/lib/constants";
 import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
+import { getPresenceMap, listFamilyAttendances } from "@/lib/data/attendance";
+import { getActiveEvent } from "@/lib/data/events";
 import { listFamilyServices } from "@/lib/data/services";
 import { listFamilyDistributions } from "@/lib/data/stock";
 import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
 import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
 import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
+import { PresenceControl } from "@/components/presence-control";
 import { FollowUpForm } from "./follow-up-form";
 import { RemovePersonButton } from "./remove-person-button";
 
@@ -50,6 +53,8 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   if (!family) notFound();
 
   const responsible = family.people.find((p) => p.isResponsible);
+  const [event, attended] = await Promise.all([getActiveEvent(), listFamilyAttendances(family.id)]);
+  const present = event ? (await getPresenceMap(event.id, [family.id])).get(family.id) : undefined;
   const canEditFamily = hasArea(user, "CADASTRO");
   const canSocial = hasArea(user, "SOCIAL");
   const canRemove = isCoordinator(user, "CADASTRO");
@@ -75,7 +80,8 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          {event && <PresenceControl familyId={family.id} members={family.people.length} present={present} />}
           {canSocial && (
             <ButtonLink href={`/atendimentos/social/novo?familia=${family.id}`} variant="secondary">
               Atendimento social
@@ -94,6 +100,16 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
           <Info label="Telefone" value={formatPhone(family.phone)} />
           <Info label="Endereço" value={address} />
           {family.reference && <Info label="Referência" value={family.reference} />}
+          <Info
+            label="Presenças"
+            value={
+              attended.length
+                ? attended
+                    .map((a) => `${a.name.replace(/\s*\(demo\)$/, "")}${a.peopleCount ? ` (${a.peopleCount})` : ""}`)
+                    .join(" · ")
+                : "Nenhuma registrada"
+            }
+          />
           <Info
             label="Consentimento (LGPD)"
             value={family.consentAt ? `Registrado em ${formatDate(family.consentAt)}` : "Não registrado"}
