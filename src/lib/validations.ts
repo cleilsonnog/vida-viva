@@ -139,16 +139,13 @@ export const registrationSchema = z.object({
   number: optionalText(20),
   city: optionalText(80),
   reference: optionalText(200),
-  incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
-  housing: optionalEnum(HOUSING),
-  ...benefitFields,
-  socialNotes: optionalText(2000),
+  // Situação social não entra no cadastro: é do Acompanhamento e do Espaço Social.
   consent: z.literal(true, { error: "É preciso registrar o consentimento" }),
   members: z.array(registrationMemberSchema).max(20, "Máximo de 20 membros"),
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
-// Situação social: editada na ficha (CADASTRO) e no atendimento do Espaço Social.
+// Situação social: editada pelo Acompanhamento (ficha) e no atendimento do Espaço Social.
 export const socialSchema = z.object({
   incomeRange: z.enum(INCOME_RANGES).default("NAO_INFORMADO"),
   housing: optionalEnum(HOUSING),
@@ -164,7 +161,6 @@ export const familySchema = z.object({
   neighborhood: optionalText(80),
   city: optionalText(80),
   reference: optionalText(200),
-  ...socialSchema.shape,
   markComplete: checkbox,
 });
 export type FamilyInput = z.infer<typeof familySchema>;

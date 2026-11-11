@@ -7,6 +7,7 @@ import {
   ChevronsUpDown,
   ClipboardList,
   HeartHandshake,
+  HouseHeart,
   KeyRound,
   LayoutDashboard,
   MessageSquareHeart,
@@ -71,6 +72,14 @@ const AREA_NAV: Record<Area, { icon: LucideIcon; href: string; links: { label: s
     links: [
       { label: "Buscar família", path: "/familias" },
       { label: "Novo cadastro", path: "/familias/nova" },
+    ],
+  },
+  // Visitas e ligações ficam na ficha da família; a situação social também.
+  ACOMPANHAMENTO: {
+    icon: HouseHeart,
+    href: "/familias",
+    links: [
+      { label: "Buscar família", path: "/familias" },
       { label: "Programa de cestas", path: "/programa-cestas" },
     ],
   },

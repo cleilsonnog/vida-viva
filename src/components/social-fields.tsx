@@ -23,7 +23,7 @@ export function SocialFields({
     <Card className="space-y-4">
       <h2 className="text-lg font-medium">Situação social</h2>
       <p className="text-sm text-stone-600">
-        {description ?? "Visível apenas para a equipe de cadastro e do Espaço Social."}
+        {description ?? "Visível apenas para as equipes de Acompanhamento e do Espaço Social."}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Renda familiar" htmlFor="incomeRange">

@@ -2,11 +2,11 @@
 
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { SocialFields, type SocialValues } from "@/components/social-fields";
 import { Button, ButtonLink, Card, Field, FormMessage, Input } from "@/components/ui";
 import { updateFamily } from "../../actions";
 
-type Family = SocialValues & {
+// Só dados de cadastro: a situação social é editada pelo Acompanhamento e pelo Espaço Social.
+type Family = {
   id: string;
   status: "RAPIDO" | "COMPLETO";
   phone: string | null;
@@ -46,8 +46,6 @@ export function FamilyForm({ family }: { family: Family }) {
           </Field>
         </div>
       </Card>
-
-      <SocialFields values={family} errors={e} />
 
       {family.status === "RAPIDO" && (
         <label className="flex items-center gap-3 rounded-lg bg-white p-3 text-sm">

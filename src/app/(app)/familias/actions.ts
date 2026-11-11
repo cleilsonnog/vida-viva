@@ -7,8 +7,7 @@ import { db } from "@/db";
 import { attendances, distributions, families, followUps, people, services } from "@/db/schema";
 import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
-import { joinBenefits } from "@/lib/benefits";
-import { canEditPeople, hasArea, requireArea, requireUser } from "@/lib/auth";
+import { canEditPeople, canSeeSocial, hasArea, requireArea, requireUser } from "@/lib/auth";
 import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
@@ -22,6 +21,7 @@ import {
   followUpSchema,
   personSchema,
   registrationSchema,
+  socialSchema,
   type FormState,
 } from "@/lib/validations";
 
@@ -68,16 +68,9 @@ export async function registerFamily(
         number: input.number,
         city: input.city,
         reference: input.reference,
-        incomeRange: input.incomeRange,
-        housing: input.housing,
-        governmentBenefits: joinBenefits(input.benefits, input.benefitsOther),
-        socialNotes: input.socialNotes,
       }
     : {};
-  // Situação social respondida já no cadastro: fica marcado quem preencheu.
-  const socialFilled =
-    complete &&
-    socialChanged({ incomeRange: "NAO_INFORMADO", housing: null, governmentBenefits: null, socialNotes: null }, socialColumns(input));
+  // Situação social NÃO é gravada no cadastro (é do Acompanhamento e do Espaço Social): se vier, é ignorada.
 
   const cpfs = [
     { path: "responsible.cpf", cpf: input.responsible.cpf },
@@ -122,7 +115,6 @@ export async function registerFamily(
           phone: input.phone,
           neighborhood: input.neighborhood,
           ...extra,
-          ...(socialFilled && { socialUpdatedAt: new Date(), socialUpdatedBy: user.id }),
           consentAt: new Date(),
           consentVersion: CONSENT_VERSION,
           consentCollectedBy: user.id,
@@ -186,8 +178,31 @@ export async function updateFamily(
   const parsed = familySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  // Só dados de cadastro: a situação social é do Acompanhamento e do Social (updateSocialSituation).
   const { phone, street, number, neighborhood, city, reference, markComplete } = parsed.data;
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(families)
+      .set({ phone, street, number, neighborhood, city, reference, ...(markComplete && { status: "COMPLETO" as const }) })
+      .where(eq(families.id, familyId))
+      .returning({ id: families.id });
+    if (!updated.length) return;
+    await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId }, tx);
+  });
+
+  revalidatePath(`/familias/${familyId}`);
+  redirect(`/familias/${familyId}`);
+}
+
+// Situação social (renda, moradia, benefícios, observações sociais): Acompanhamento e Espaço Social.
+// Guarda quem e quando mudou, só se algo mudou de fato (socialChanged).
+export async function updateSocialSituation(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!canSeeSocial(user)) redirect("/sem-acesso");
+  const parsed = socialSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
   const social = socialColumns(parsed.data);
+
   await db.transaction(async (tx) => {
     const [before] = await tx
       .select({
@@ -199,22 +214,13 @@ export async function updateFamily(
       .from(families)
       .where(eq(families.id, familyId))
       .for("update");
-    if (!before) return;
+    if (!before || !socialChanged(before, social)) return;
     await tx
       .update(families)
-      .set({
-        phone,
-        street,
-        number,
-        neighborhood,
-        city,
-        reference,
-        ...social,
-        ...(socialChanged(before, social) && { socialUpdatedAt: new Date(), socialUpdatedBy: user.id }),
-        ...(markComplete && { status: "COMPLETO" as const }),
-      })
+      .set({ ...social, socialUpdatedAt: new Date(), socialUpdatedBy: user.id })
       .where(eq(families.id, familyId));
-    await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId }, tx);
+    // Sem os valores: são dados sociais.
+    await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { social: true } }, tx);
   });
 
   revalidatePath(`/familias/${familyId}`);
@@ -320,7 +326,8 @@ export async function addFollowUp(
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const user = await requireArea("CADASTRO");
+  // Visitas e ligações: só o Acompanhamento registra.
+  const user = await requireArea("ACOMPANHAMENTO");
   const parsed = followUpSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 

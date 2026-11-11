@@ -17,7 +17,7 @@ function refresh(familyId: string) {
   revalidatePath("/estoque/cestas", "layout");
 }
 
-// Qualquer voluntário de CADASTRO, CESTAS ou Espaço Social indica a família; ela entra em avaliação.
+// Qualquer voluntário de Acompanhamento, CESTAS ou Espaço Social indica a família; ela entra em avaliação.
 export async function openEnrollment(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const user = await requireBasketProgram();
   const parsed = enrollmentSchema.safeParse(formToObject(formData));
@@ -49,7 +49,7 @@ export async function openEnrollment(familyId: string, _state: FormState, formDa
   return { ok: true, message: "Família indicada. Um coordenador vai avaliar." };
 }
 
-// Coordenador de CADASTRO ou CESTAS aprova, pausa, reativa ou encerra.
+// Coordenador de Acompanhamento ou CESTAS aprova, pausa, reativa ou encerra.
 export async function setEnrollmentStatus(enrollmentId: string, to: EnrollmentStatus) {
   const user = await requireBasketProgram({ coordinator: true });
 

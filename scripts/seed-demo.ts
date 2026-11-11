@@ -248,6 +248,7 @@ async function populate() {
     { key: "rui", name: "Dr. Rui Fernandes", areas: [["JURIDICO", "COORDENADOR"]] },
     { key: "nina", name: "Nina Araújo", areas: [["BELEZA", "COORDENADOR"]] },
     { key: "sonia", name: "Sônia Ribeiro", areas: [["SOCIAL", "COORDENADOR"]] },
+    { key: "helena", name: "Helena Castro", areas: [["ACOMPANHAMENTO", "COORDENADOR"]] },
   ];
   const U: Record<string, string> = {};
   for (const p of people_) {
@@ -267,6 +268,7 @@ async function populate() {
     JURIDICO: [U.rui],
     BELEZA: [U.nina, U.bia],
     SOCIAL: [U.sonia],
+    ACOMPANHAMENTO: [U.helena],
   };
 
   // --- Eventos ---------------------------------------------------------------
@@ -609,7 +611,8 @@ async function populate() {
           date: addDays("2026-10-01", i + k * 9),
           notes: pick(notes),
           nextStep: chance(0.5) ? "Retornar em 30 dias" : null,
-          userId: U.joana,
+          // Visitas e ligações são do Acompanhamento (antes, da Joana do Cadastro).
+          userId: U.helena,
         })),
       ),
     );

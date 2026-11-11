@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, ButtonLink, Card, Loading } from "@/components/ui";
 import {
+  canAddFollowUp,
   canDecideBasketProgram,
   canEditPeople,
   canSeeBasketProgram,
@@ -64,6 +65,8 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   const present = event ? (await getPresenceMap(event.id, [family.id])).get(family.id) : undefined;
   const canEditFamily = hasArea(user, "CADASTRO");
   const canSocial = hasArea(user, "SOCIAL");
+  // CPF inteiro (formatado) só para o Cadastro; os outros já recebem mascarado do getFamily.
+  const seeCpf = hasArea(user, "CADASTRO");
   const canRemove = isCoordinator(user, "CADASTRO");
   const address = [
     [family.street, family.number].filter(Boolean).join(", "),
@@ -92,6 +95,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
           {canSocial && (
             <ButtonLink href={`/atendimentos/social/novo?familia=${family.id}`} variant="secondary">
               Atendimento social
+            </ButtonLink>
+          )}
+          {family.canSeeSocial && (
+            <ButtonLink href={`/familias/${family.id}/situacao-social`} variant="secondary">
+              Situação social
             </ButtonLink>
           )}
           {canEditFamily && (
@@ -172,7 +180,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                     {[
                       age !== null && `${age} ${age === 1 ? "ano" : "anos"}`,
                       p.gender && GENDER_LABELS[p.gender],
-                      p.cpf && `CPF ${family.canSeeSocial ? formatCpf(p.cpf) : p.cpf}`,
+                      p.cpf && `CPF ${seeCpf ? formatCpf(p.cpf) : p.cpf}`,
                       ...sizes,
                     ]
                       .filter(Boolean)
@@ -206,9 +214,12 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
       {family.canSeeSocial && (
         <section className="space-y-3">
           <h2 className="text-lg font-medium">Acompanhamento</h2>
-          <Card>
-            <FollowUpForm familyId={family.id} />
-          </Card>
+          {/* Visitas e ligações: o Acompanhamento registra; o Espaço Social só lê. */}
+          {canAddFollowUp(user) && (
+            <Card>
+              <FollowUpForm familyId={family.id} />
+            </Card>
+          )}
           {family.followUps.length === 0 ? (
             <p className="text-sm text-stone-600">Nenhum acompanhamento registrado.</p>
           ) : (
@@ -286,7 +297,7 @@ async function FamilyDistributions({ familyId, user, areas }: { familyId: string
   );
 }
 
-// Programa de cestas: só CADASTRO, CESTAS e Espaço Social veem (o motivo da indicação é dado social).
+// Programa de cestas: só Acompanhamento, CESTAS e Espaço Social veem (o motivo da indicação é dado social).
 async function BasketProgram({ familyId, user }: { familyId: string; user: CurrentUser }) {
   const list = await listFamilyEnrollments(familyId);
   const open = list.find((e) => e.status !== "ENCERRADA");

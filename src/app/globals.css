@@ -71,6 +71,8 @@
   --color-area-juridico: #c98500;
   --color-area-beleza: #d55181;
   --color-area-social: #5b6f82;
+  /* Acompanhamento (nov/2026): fora dos gráficos por área por enquanto; revalidar se entrar num. */
+  --color-area-acompanhamento: #0f7d8c;
 
   --color-chart-in: #008300;
   --color-chart-out: #6250d6;

@@ -29,7 +29,19 @@ async function EditFamily({ params }: { params: PageProps<"/familias/[id]/editar
         title={`Ficha nº ${family.code}`}
         description={responsible?.fullName ?? undefined}
       />
-      <FamilyForm family={family} />
+      {/* Só os campos do formulário: pessoas e acompanhamentos não vão ao navegador. */}
+      <FamilyForm
+        family={{
+          id: family.id,
+          status: family.status,
+          phone: family.phone,
+          street: family.street,
+          number: family.number,
+          neighborhood: family.neighborhood,
+          city: family.city,
+          reference: family.reference,
+        }}
+      />
     </>
   );
 }

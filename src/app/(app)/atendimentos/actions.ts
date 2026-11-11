@@ -114,7 +114,7 @@ export async function registerSocialService(familyId: string, _state: FormState,
     if (!referral) return null;
     // "Indicação ao programa de cestas": já cria a indicação (em avaliação). Se a família já tem
     // uma inscrição em aberto, o índice único barra e fica só o atendimento.
-    // O motivo NÃO é a observação do atendimento: aquela é sigilosa do Social, este Cadastro e Cestas leem.
+    // O motivo NÃO é a observação do atendimento: aquela é sigilosa do Social, este Acompanhamento e Cestas leem.
     const [created] = await tx
       .insert(basketEnrollments)
       .values({ familyId, reason: checked.basketReason ?? "Indicada pelo Espaço Social." })

@@ -23,7 +23,8 @@ import {
 // ---------------------------------------------------------------------------
 
 // Áreas da ação. ROUPAS/KIDS/CESTAS usam o estoque; SAUDE/JURIDICO/BELEZA/SOCIAL registram atendimentos.
-export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL"]);
+// ACOMPANHAMENTO (nov/2026): visitas, ligações e situação social, separado do CADASTRO (que só cadastra).
+export const areaEnum = pgEnum("area", ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL", "ACOMPANHAMENTO"]);
 export const areaRoleEnum = pgEnum("area_role", ["COORDENADOR", "VOLUNTARIO"]);
 
 export const registrationStatusEnum = pgEnum("registration_status", [

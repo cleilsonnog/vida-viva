@@ -100,7 +100,7 @@ export function ServiceForm({
         <SocialFields
           values={social}
           errors={e}
-          description="Confira com a família e corrija o que mudou. Só a equipe de cadastro e do Espaço Social vê."
+          description="Confira com a família e corrija o que mudou. Só as equipes de Acompanhamento e do Espaço Social veem."
         />
       )}
 

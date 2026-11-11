@@ -439,23 +439,13 @@ async function Attention({
       });
     }
   }
-  if (isCoordinator(user, "CADASTRO")) {
-    const [quick, without] = await Promise.all([
-      countQuickRegistrations(),
-      countFamiliesWithoutService(),
-    ]);
-    if (quick)
-      items.push({
-        href: "/familias",
-        text:
-          quick === 1 ? "1 ficha incompleta" : `${quick} fichas incompletas`,
-      });
-    if (without)
-      items.push({
-        href: "/relatorios/familias?sem=1",
-        text: `${without} famílias sem atendimento há 60 dias`,
-      });
-  }
+  const [quick, without] = await Promise.all([
+    isCoordinator(user, "CADASTRO") ? countQuickRegistrations() : 0,
+    isCoordinator(user, "ACOMPANHAMENTO") ? countFamiliesWithoutService() : 0,
+  ]);
+  // Fichas incompletas: coordenador do Cadastro. Famílias sem atendimento: coordenador do Acompanhamento.
+  if (quick) items.push({ href: "/familias", text: quick === 1 ? "1 ficha incompleta" : `${quick} fichas incompletas` });
+  if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
   // Escala do evento ativo: setores que o usuário coordena e ainda têm posto descoberto.
   const event = await getActiveEvent();
   const coordinated = AREAS.filter((a) => isCoordinator(user, a));

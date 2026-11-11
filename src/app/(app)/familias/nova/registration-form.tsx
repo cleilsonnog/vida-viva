@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { BenefitsField } from "@/components/benefits-field";
-import { Button, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
-import { GENDER_LABELS, HOUSING_LABELS, INCOME_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
+import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
+import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { registerFamily } from "../actions";
@@ -57,7 +56,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
           </div>
           <p className="text-sm text-stone-600">
             {complete
-              ? "Endereço, situação social, CPF e tamanhos de todos. A ficha já fica completa."
+              ? "Endereço, CPF e tamanhos de todos. A ficha já fica completa."
               : "Só o essencial para atender hoje. A ficha fica para completar depois."}
           </p>
         </Card>
@@ -112,23 +111,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
               </Field>
             </div>
           </Card>
-
-          <Card className="space-y-4">
-            <h2 className="text-lg font-medium">Situação social</h2>
-            <p className="text-sm text-stone-600">Visível apenas para a equipe de cadastro e do Espaço Social. Se não der tempo agora, o Espaço Social completa depois.</p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Renda familiar" htmlFor="incomeRange">
-                <Select id="incomeRange" name="incomeRange" options={INCOME_LABELS} defaultValue="NAO_INFORMADO" />
-              </Field>
-              <Field label="Moradia" htmlFor="housing">
-                <Select id="housing" name="housing" options={HOUSING_LABELS} placeholder="—" />
-              </Field>
-              <BenefitsField errors={errors} className="sm:col-span-2" />
-              <Field label="Observações sociais" htmlFor="socialNotes" errors={errors.socialNotes} className="sm:col-span-2">
-                <Textarea id="socialNotes" name="socialNotes" rows={4} />
-              </Field>
-            </div>
-          </Card>
+          {/* Situação social não é mais do Cadastro: fica com o Acompanhamento e o Espaço Social. */}
         </div>
       )}
 

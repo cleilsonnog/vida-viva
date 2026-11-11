@@ -79,16 +79,28 @@ export async function requireServiceArea(area: ServiceArea, opts: { coordinator?
   return requireArea(area, opts);
 }
 
-// Situação social da família (renda, moradia, benefícios, notas e acompanhamentos): CADASTRO e Espaço Social.
+// Situação social da família (renda, moradia, benefícios, notas e acompanhamentos): Acompanhamento e
+// Espaço Social. O Cadastro só cadastra e não vê (decisão de nov/2026: menos gente com dado social).
 export function canSeeSocial(user: CurrentUser): boolean {
-  return hasArea(user, "CADASTRO") || hasArea(user, "SOCIAL");
+  return hasArea(user, "ACOMPANHAMENTO") || hasArea(user, "SOCIAL");
+}
+
+// Registrar visitas e ligações: só o Acompanhamento (o Social vê, mas o registro dele é o atendimento).
+export function canAddFollowUp(user: CurrentUser): boolean {
+  return hasArea(user, "ACOMPANHAMENTO");
 }
 
 // Histórico completo da família (entregas e atendimentos de todas as áreas, presenças, endereço):
-// admin, quem coordena alguma área, Cadastro e Espaço Social (que acompanham a família).
+// admin, quem coordena alguma área, Cadastro, Acompanhamento e Espaço Social.
 // Os demais veem só o que é da própria área: precisam atender, não conhecer a vida inteira da família.
 export function canSeeFullHistory(user: CurrentUser): boolean {
-  return user.isAdmin || hasArea(user, "CADASTRO") || hasArea(user, "SOCIAL") || user.areas.some((a) => a.role === "COORDENADOR");
+  return (
+    user.isAdmin ||
+    hasArea(user, "CADASTRO") ||
+    hasArea(user, "ACOMPANHAMENTO") ||
+    hasArea(user, "SOCIAL") ||
+    user.areas.some((a) => a.role === "COORDENADOR")
+  );
 }
 
 // Alterar uma pessoa já cadastrada: Cadastro, qualquer coordenador e admin. Adicionar pessoa nova
@@ -97,14 +109,14 @@ export function canEditPeople(user: CurrentUser): boolean {
   return user.isAdmin || hasArea(user, "CADASTRO") || user.areas.some((a) => a.role === "COORDENADOR");
 }
 
-// Programa de cestas: CADASTRO e Espaço Social indicam e acompanham junto com CESTAS;
-// decidir fica com coordenador de CADASTRO ou CESTAS.
+// Programa de cestas: Acompanhamento e Espaço Social indicam e acompanham junto com CESTAS;
+// decidir fica com coordenador de Acompanhamento ou de CESTAS. O Cadastro saiu (nov/2026).
 export function canSeeBasketProgram(user: CurrentUser): boolean {
-  return hasArea(user, "CADASTRO") || hasArea(user, "CESTAS") || hasArea(user, "SOCIAL");
+  return hasArea(user, "ACOMPANHAMENTO") || hasArea(user, "CESTAS") || hasArea(user, "SOCIAL");
 }
 
 export function canDecideBasketProgram(user: CurrentUser): boolean {
-  return isCoordinator(user, "CADASTRO") || isCoordinator(user, "CESTAS");
+  return isCoordinator(user, "ACOMPANHAMENTO") || isCoordinator(user, "CESTAS");
 }
 
 export async function requireBasketProgram(opts: { coordinator?: boolean } = {}) {

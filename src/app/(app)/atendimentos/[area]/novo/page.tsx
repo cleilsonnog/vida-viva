@@ -96,7 +96,17 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
             return { id: p.id, label: `${p.fullName}${age !== null ? ` (${age} anos)` : ""}` };
           })}
           types={types}
-          social={area === "SOCIAL" ? family : undefined}
+          // Só os 4 campos do formulário: o resto da ficha (pessoas, acompanhamentos) não vai ao navegador.
+          social={
+            area === "SOCIAL"
+              ? {
+                  incomeRange: family.incomeRange,
+                  housing: family.housing,
+                  governmentBenefits: family.governmentBenefits,
+                  socialNotes: family.socialNotes,
+                }
+              : undefined
+          }
           basketStatus={basketStatus}
         />
       )}

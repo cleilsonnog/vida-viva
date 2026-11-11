@@ -80,9 +80,9 @@ async function servicesTable(user: CurrentUser, where: ReturnType<typeof sql>): 
   };
 }
 
-// Lista de nomes de famílias: só quem cuida do cadastro.
+// Lista de nomes de famílias: coordenador do Acompanhamento (e admin, que coordena tudo).
 export function canSeeFamilyReport(user: CurrentUser) {
-  return isCoordinator(user, "CADASTRO");
+  return isCoordinator(user, "ACOMPANHAMENTO");
 }
 
 const sum = (rows: Cell[][], col: number) => rows.reduce((s, r) => s + Number(r[col] || 0), 0);

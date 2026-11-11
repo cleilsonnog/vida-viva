@@ -1,10 +1,11 @@
 // Rótulos em português para os enums do banco. Mantém as telas consistentes.
 
-export const AREAS = ["CADASTRO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL"] as const;
+export const AREAS = ["CADASTRO", "ACOMPANHAMENTO", "ROUPAS", "KIDS", "CESTAS", "SAUDE", "JURIDICO", "BELEZA", "SOCIAL"] as const;
 export type Area = (typeof AREAS)[number];
 
 export const AREA_LABELS: Record<Area, string> = {
-  CADASTRO: "Cadastro e acompanhamento",
+  CADASTRO: "Cadastro",
+  ACOMPANHAMENTO: "Acompanhamento",
   ROUPAS: "Roupas (loja)",
   KIDS: "Espaço Kids",
   CESTAS: "Cestas básicas",
@@ -217,6 +218,7 @@ export const AREA_COLORS: Record<Area, string> = {
   JURIDICO: "var(--color-area-juridico)",
   BELEZA: "var(--color-area-beleza)",
   SOCIAL: "var(--color-area-social)",
+  ACOMPANHAMENTO: "var(--color-area-acompanhamento)",
 };
 
 // Programa de cestas: a família é indicada (em avaliação) e o coordenador ativa, pausa ou encerra.
