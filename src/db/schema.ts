@@ -579,6 +579,8 @@ export const surveyResponses = pgTable(
     wait: text("wait"),
     wouldReturn: text("would_return"),
     wouldRecommend: text("would_recommend"),
+    // Frequenta igreja (SURVEY_CHURCH); só existe aqui, na pesquisa anônima.
+    church: text("church"),
     impact: text("impact"),
     // Quem aplicou (voluntário), não quem respondeu.
     userId: uuid("user_id")

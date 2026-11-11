@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/action-form";
 import { Button, Card, FormMessage, Textarea } from "@/components/ui";
 import {
   SURVEY_AGE,
+  SURVEY_CHURCH,
   SURVEY_HEARD_FROM,
   SURVEY_HELPED,
   SURVEY_RATING,
@@ -68,7 +69,11 @@ export function SurveyForm() {
           <Choices name="wouldRecommend" options={SURVEY_YES_NO} cols="grid-cols-3" />
         </Question>
 
-        <Question n={8} title="Em poucas palavras, o que este projeto trouxe para sua vida?" hint="Opcional">
+        <Question n={8} title="Você frequenta alguma igreja?">
+          <Choices name="church" options={SURVEY_CHURCH} cols="grid-cols-2 sm:grid-cols-3" />
+        </Question>
+
+        <Question n={9} title="Em poucas palavras, o que este projeto trouxe para sua vida?" hint="Opcional">
           <Textarea name="impact" rows={3} maxLength={500} aria-label="O que o projeto trouxe para sua vida" />
         </Question>
 

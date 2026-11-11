@@ -252,6 +252,8 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
               <SidebarMenu>
                 {user.areas.map(({ area, role }) => {
                   const nav = AREA_NAV[area];
+                  // Área nova no banco antes do código novo (deploy fora de ordem): pula em vez de quebrar o menu.
+                  if (!nav) return null;
                   return (
                     <SidebarMenuItem key={area}>
                       <SidebarMenuButton asChild isActive={isActive(nav.href)} tooltip={AREA_LABELS[area]}>

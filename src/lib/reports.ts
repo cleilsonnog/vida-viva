@@ -19,7 +19,7 @@ import { AREA_LABELS, ATTENDANCE_VIA_LABELS, describeVariant, SERVICE_AREAS, STO
 import { getAttendanceSummary } from "./data/attendance";
 import { getBoothSummary } from "./data/booths";
 import { getStockBalance, listCategories } from "./data/stock";
-import { SURVEY_AGE, SURVEY_HEARD_FROM, SURVEY_HELPED, SURVEY_RATING, SURVEY_WAIT, SURVEY_YES_NO } from "./survey";
+import { SURVEY_AGE, SURVEY_CHURCH, SURVEY_HEARD_FROM, SURVEY_HELPED, SURVEY_RATING, SURVEY_WAIT, SURVEY_YES_NO } from "./survey";
 import { formatDate, todayIso } from "./text";
 
 // Cada relatório vira { números, tabelas }: a tela e a planilha usam a mesma montagem.
@@ -549,6 +549,7 @@ export async function buildSurveyReport(
       question("A espera foi", SURVEY_WAIT, (r) => r.wait),
       question("Voltaria", SURVEY_YES_NO, (r) => r.wouldReturn),
       question("Recomendaria", SURVEY_YES_NO, (r) => r.wouldRecommend),
+      question("Frequenta igreja", SURVEY_CHURCH, (r) => r.church),
       {
         title: "O que o projeto trouxe (em poucas palavras)",
         columns: [{ label: "Resposta" }],

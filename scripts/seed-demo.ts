@@ -193,6 +193,7 @@ function surveyRows(eventId: string, date: string, count: number, appliers: stri
       wait,
       wouldReturn: yesNo(),
       wouldRecommend: yesNo(),
+      church: chance(0.06) ? null : weighted([["EVANGELICA", 44], ["CATOLICA", 30], ["OUTRA", 5], ["NAO", 13], ["NAO_INFORMA", 8]]),
       impact: chance(0.45) ? pick(IMPACTS) : null,
       userId: pick(appliers),
       createdAt: at(date, int(10, 14)),

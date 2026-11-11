@@ -4,6 +4,7 @@ import { checkPassword } from "@/lib/password-policy";
 import {
   keysOf,
   SURVEY_AGE,
+  SURVEY_CHURCH,
   SURVEY_HEARD_FROM,
   SURVEY_HELPED,
   SURVEY_RATING,
@@ -439,6 +440,7 @@ export const surveySchema = z
     wait: surveyChoice(SURVEY_WAIT),
     wouldReturn: surveyChoice(SURVEY_YES_NO),
     wouldRecommend: surveyChoice(SURVEY_YES_NO),
+    church: surveyChoice(SURVEY_CHURCH),
     impact: optionalText(500),
   })
   .refine(

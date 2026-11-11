@@ -44,5 +44,15 @@ export const SURVEY_WAIT = { RAPIDA: "Rápida", NORMAL: "Normal", DEMORADA: "Dem
 
 export const SURVEY_YES_NO = { SIM: "Sim", TALVEZ: "Talvez", NAO: "Não" } as const;
 
+// Religião é dado sensível (LGPD), por isso só aqui, na pesquisa anônima, e sempre com "Prefiro não responder".
+// Na ficha da família a igreja NÃO é guardada.
+export const SURVEY_CHURCH = {
+  EVANGELICA: "Evangélica",
+  CATOLICA: "Católica",
+  OUTRA: "Outra",
+  NAO: "Não frequento",
+  NAO_INFORMA: "Prefiro não responder",
+} as const;
+
 type Keys<T> = [keyof T & string, ...(keyof T & string)[]];
 export const keysOf = <T extends Record<string, string>>(o: T) => Object.keys(o) as Keys<T>;
