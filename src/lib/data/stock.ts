@@ -14,7 +14,7 @@ import {
   stockMovements,
   users,
 } from "@/db/schema";
-import type { StockArea } from "../constants";
+import type { Area, StockArea } from "../constants";
 
 export async function listCategories(area: StockArea, opts: { includeInactive?: boolean } = {}) {
   return db
@@ -203,7 +203,9 @@ export async function listFamilyDeliveries(familyId: string, area: StockArea, li
 }
 
 // Tudo o que a família recebeu, de todas as áreas, com os itens de cada entrega (ficha da família).
-export async function listFamilyDistributions(familyId: string, limit = 50) {
+// `areas` = só as entregas dessas áreas (quem não vê o histórico completo); null = todas.
+export async function listFamilyDistributions(familyId: string, areas: readonly Area[] | null = null, limit = 50) {
+  if (areas && areas.length === 0) return [];
   const list = await db
     .select({
       id: distributions.id,
@@ -220,7 +222,7 @@ export async function listFamilyDistributions(familyId: string, limit = 50) {
     .innerJoin(users, eq(users.id, distributions.userId))
     .leftJoin(people, eq(people.id, distributions.personId))
     .leftJoin(events, eq(events.id, distributions.eventId))
-    .where(eq(distributions.familyId, familyId))
+    .where(and(eq(distributions.familyId, familyId), areas ? inArray(distributions.area, [...areas]) : undefined))
     .orderBy(desc(distributions.createdAt))
     .limit(limit);
   if (list.length === 0) return [];

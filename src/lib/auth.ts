@@ -84,6 +84,19 @@ export function canSeeSocial(user: CurrentUser): boolean {
   return hasArea(user, "CADASTRO") || hasArea(user, "SOCIAL");
 }
 
+// Histórico completo da família (entregas e atendimentos de todas as áreas, presenças, endereço):
+// admin, quem coordena alguma área, Cadastro e Espaço Social (que acompanham a família).
+// Os demais veem só o que é da própria área: precisam atender, não conhecer a vida inteira da família.
+export function canSeeFullHistory(user: CurrentUser): boolean {
+  return user.isAdmin || hasArea(user, "CADASTRO") || hasArea(user, "SOCIAL") || user.areas.some((a) => a.role === "COORDENADOR");
+}
+
+// Alterar uma pessoa já cadastrada: Cadastro, qualquer coordenador e admin. Adicionar pessoa nova
+// continua livre (o atendimento não pode travar porque a criança não está na ficha).
+export function canEditPeople(user: CurrentUser): boolean {
+  return user.isAdmin || hasArea(user, "CADASTRO") || user.areas.some((a) => a.role === "COORDENADOR");
+}
+
 // Programa de cestas: CADASTRO e Espaço Social indicam e acompanham junto com CESTAS;
 // decidir fica com coordenador de CADASTRO ou CESTAS.
 export function canSeeBasketProgram(user: CurrentUser): boolean {

@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { families, people, services, serviceTypes, users } from "@/db/schema";
-import type { ServiceArea } from "../constants";
+import type { Area, ServiceArea } from "../constants";
 import { todayIso } from "../text";
 
 export async function listServiceTypes(area: ServiceArea, opts: { includeInactive?: boolean } = {}) {
@@ -53,7 +53,9 @@ export async function countServicesByType(area: ServiceArea, eventId: string | n
 }
 
 // Para a ficha da família. Quem chama decide se mostra a observação (só quem é da área).
-export async function listFamilyServices(familyId: string) {
+// `areas` = só os atendimentos dessas áreas (quem não vê o histórico completo); null = todos.
+export async function listFamilyServices(familyId: string, areas: readonly Area[] | null = null) {
+  if (areas && areas.length === 0) return [];
   return db
     .select({
       id: services.id,
@@ -66,7 +68,7 @@ export async function listFamilyServices(familyId: string) {
     .from(services)
     .innerJoin(serviceTypes, eq(serviceTypes.id, services.serviceTypeId))
     .leftJoin(people, eq(people.id, services.personId))
-    .where(eq(services.familyId, familyId))
+    .where(and(eq(services.familyId, familyId), areas ? inArray(services.area, [...areas]) : undefined))
     .orderBy(desc(services.createdAt))
     .limit(50);
 }

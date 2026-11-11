@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { Badge, ButtonLink, Card, Loading } from "@/components/ui";
 import {
   canDecideBasketProgram,
+  canEditPeople,
   canSeeBasketProgram,
+  canSeeFullHistory,
   hasArea,
   isCoordinator,
   requireUser,
@@ -22,6 +24,7 @@ import {
   HOUSING_LABELS,
   INCOME_LABELS,
   RELATIONSHIP_LABELS,
+  type Area,
 } from "@/lib/constants";
 import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
@@ -53,7 +56,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   if (!family) notFound();
 
   const responsible = family.people.find((p) => p.isResponsible);
-  const [event, attended] = await Promise.all([getActiveEvent(), listFamilyAttendances(family.id)]);
+  // Quem não vê o histórico completo fica só com o que é da própria área (ver canSeeFullHistory).
+  const fullHistory = canSeeFullHistory(user);
+  const ownAreas = fullHistory ? null : user.areas.map((a) => a.area);
+  const canEditPerson = canEditPeople(user);
+  const [event, attended] = await Promise.all([getActiveEvent(), fullHistory ? listFamilyAttendances(family.id) : []]);
   const present = event ? (await getPresenceMap(event.id, [family.id])).get(family.id) : undefined;
   const canEditFamily = hasArea(user, "CADASTRO");
   const canSocial = hasArea(user, "SOCIAL");
@@ -98,18 +105,20 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
       <Card>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <Info label="Telefone" value={formatPhone(family.phone)} />
-          <Info label="Endereço" value={address} />
+          <Info label={fullHistory ? "Endereço" : "Bairro"} value={address} />
           {family.reference && <Info label="Referência" value={family.reference} />}
-          <Info
-            label="Presenças"
-            value={
-              attended.length
-                ? attended
-                    .map((a) => `${a.name.replace(/\s*\(demo\)$/, "")}${a.peopleCount ? ` (${a.peopleCount})` : ""}`)
-                    .join(" · ")
-                : "Nenhuma registrada"
-            }
-          />
+          {fullHistory && (
+            <Info
+              label="Presenças"
+              value={
+                attended.length
+                  ? attended
+                      .map((a) => `${a.name.replace(/\s*\(demo\)$/, "")}${a.peopleCount ? ` (${a.peopleCount})` : ""}`)
+                      .join(" · ")
+                  : "Nenhuma registrada"
+              }
+            />
+          )}
           <Info
             label="Consentimento (LGPD)"
             value={family.consentAt ? `Registrado em ${formatDate(family.consentAt)}` : "Não registrado"}
@@ -173,12 +182,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                   {p.notes && <p className="mt-1 whitespace-pre-line text-sm text-stone-700">{p.notes}</p>}
                 </div>
                 <div className="flex items-center gap-4 text-sm">
-                  <Link
-                    href={`/familias/${family.id}/membros/${p.id}`}
-                    className="text-brand-800 underline"
-                  >
-                    Editar
-                  </Link>
+                  {canEditPerson && (
+                    <Link href={`/familias/${family.id}/membros/${p.id}`} className="text-brand-800 underline">
+                      Editar
+                    </Link>
+                  )}
                   {canRemove && !p.isResponsible && (
                     <RemovePersonButton familyId={family.id} personId={p.id} name={p.fullName} />
                   )}
@@ -189,11 +197,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
         </ul>
       </section>
 
-      <FamilyDistributions familyId={family.id} user={user} />
+      <FamilyDistributions familyId={family.id} user={user} areas={ownAreas} />
 
       {canSeeBasketProgram(user) && <BasketProgram familyId={family.id} user={user} />}
 
-      <FamilyServices familyId={family.id} user={user} />
+      <FamilyServices familyId={family.id} user={user} areas={ownAreas} />
 
       {family.canSeeSocial && (
         <section className="space-y-3">
@@ -226,13 +234,18 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   );
 }
 
-// Entregas de roupas, kids e cestas. Todos veem o que a família levou (ajuda a não repetir);
-// o motivo de uma liberação acima do limite, só quem é da área.
-async function FamilyDistributions({ familyId, user }: { familyId: string; user: CurrentUser }) {
-  const list = await listFamilyDistributions(familyId);
+// Entregas de roupas, kids e cestas (ajuda a não repetir). Quem não vê o histórico completo vê só as
+// da própria área (`areas`); o motivo de uma liberação acima do limite, só quem é da área.
+async function FamilyDistributions({ familyId, user, areas }: { familyId: string; user: CurrentUser; areas: Area[] | null }) {
+  // Sem nenhuma área de estoque, a seção nem aparece.
+  if (areas && !areas.some((a) => a === "ROUPAS" || a === "KIDS" || a === "CESTAS")) return null;
+  const list = await listFamilyDistributions(familyId, areas);
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium">Entregas{list.length > 0 && ` (${list.length === 50 ? "últimas 50" : list.length})`}</h2>
+      <h2 className="text-lg font-medium">
+        {areas ? "Entregas da sua área" : "Entregas"}
+        {list.length > 0 && ` (${list.length === 50 ? "últimas 50" : list.length})`}
+      </h2>
       {list.length === 0 ? (
         <p className="text-sm text-stone-600">A família ainda não recebeu nenhuma entrega.</p>
       ) : (
@@ -318,13 +331,14 @@ async function BasketProgram({ familyId, user }: { familyId: string; user: Curre
   );
 }
 
-// Atendimentos de Saúde, Jurídico e Espaço Beleza: todos veem que houve; a observação, só quem é da área.
-async function FamilyServices({ familyId, user }: { familyId: string; user: CurrentUser }) {
-  const list = await listFamilyServices(familyId);
+// Atendimentos (Saúde, Jurídico, Beleza, Social). Quem não vê o histórico completo vê só os da própria
+// área (`areas`); a observação, só quem é da área.
+async function FamilyServices({ familyId, user, areas }: { familyId: string; user: CurrentUser; areas: Area[] | null }) {
+  const list = await listFamilyServices(familyId, areas);
   if (list.length === 0) return null;
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium">Atendimentos</h2>
+      <h2 className="text-lg font-medium">{areas ? "Atendimentos da sua área" : "Atendimentos"}</h2>
       <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
         {list.map((s) => (
           <li key={s.id} className="space-y-1 px-4 py-3">

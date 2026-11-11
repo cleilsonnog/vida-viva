@@ -8,7 +8,7 @@ import { attendances, distributions, families, followUps, people, services } fro
 import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
 import { joinBenefits } from "@/lib/benefits";
-import { hasArea, requireArea, requireUser } from "@/lib/auth";
+import { canEditPeople, hasArea, requireArea, requireUser } from "@/lib/auth";
 import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
@@ -221,7 +221,8 @@ export async function updateFamily(
   redirect(`/familias/${familyId}`);
 }
 
-// Incluir/editar membros: qualquer voluntário (ex.: a loja descobre um filho não cadastrado).
+// Incluir membro: qualquer voluntário (ex.: a Saúde vai atender um filho que não está na ficha).
+// Alterar quem já está cadastrado: só Cadastro, coordenadores e admin (canEditPeople).
 // O responsável e a exclusão ficam com a área de CADASTRO.
 export async function savePerson(
   familyId: string,
@@ -230,6 +231,9 @@ export async function savePerson(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
+  if (personId && !canEditPeople(user)) {
+    return { message: "Só o Cadastro ou um coordenador altera uma pessoa já cadastrada. Peça a eles." };
+  }
   const parsed = personSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;

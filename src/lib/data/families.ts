@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { attendances, families, followUps, people } from "@/db/schema";
-import { canSeeSocial, hasArea, type CurrentUser } from "../auth";
+import { canSeeFullHistory, canSeeSocial, hasArea, type CurrentUser } from "../auth";
 import { maskCpf, normalizeName, onlyDigits } from "../text";
 
 export type FamilySummary = {
@@ -155,10 +155,12 @@ export async function getFamily(id: string, user: CurrentUser) {
   });
   if (!found) return null;
 
-  const family = seeCpf
+  const masked = seeCpf
     ? found
     : // Mascarado aqui, no servidor: o CPF inteiro nem chega ao navegador.
       { ...found, people: found.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null })) };
+  // Rua, número e referência: só quem vê o histórico completo (bairro e cidade continuam).
+  const family = canSeeFullHistory(user) ? masked : { ...masked, street: null, number: null, reference: null };
 
   if (!seeSocial) {
     return {
