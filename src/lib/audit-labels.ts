@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   LOGOUT_ALL: "saiu de todos os aparelhos",
   LOGIN_FAILED: "errou a senha ao entrar",
   CREATE: "criou",
+  IMPORT: "importou",
   UPDATE: "alterou",
   DELETE: "excluiu",
   ACTIVATE: "ativou",
@@ -67,6 +68,9 @@ export function describeAudit(e: Entry): string {
   if (e.entity === "donation_batch" && e.action === "CREATE") {
     const origem = typeof d.import === "string" ? ` pela planilha ${d.import}` : "";
     return `registrou doação de ${d.total ?? "?"} itens${area ? ` em ${area}` : ""}${origem}`;
+  }
+  if (e.entity === "family" && e.action === "IMPORT") {
+    return `importou ${d.criadas ?? "?"} famílias da planilha ${d.arquivo ?? ""}${d.evento ? ` (${d.evento})` : ""}`;
   }
   if (e.entity === "distribution" && e.action === "CREATE") {
     return `registrou uma entrega${area ? ` em ${area}` : ""}${d.override ? " (liberada acima do limite)" : ""}`;

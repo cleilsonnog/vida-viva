@@ -169,6 +169,8 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                       .filter(Boolean)
                       .join(" · ") || "Sem dados complementares"}
                   </p>
+                  {/* Anotação da pessoa (ex.: filhos e "CONFERIR" da planilha de 2024). */}
+                  {p.notes && <p className="mt-1 whitespace-pre-line text-sm text-stone-700">{p.notes}</p>}
                 </div>
                 <div className="flex items-center gap-4 text-sm">
                   <Link

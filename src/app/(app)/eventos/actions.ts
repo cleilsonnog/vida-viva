@@ -23,7 +23,7 @@ export async function createEvent(_state: FormState, formData: FormData): Promis
 }
 
 // Só um evento fica ativo: é nele que caem cadastros e entregas do dia.
-// Horário da ação: a escala usa para mostrar horários sem ninguém no começo e no fim do dia.
+// Data e horário da ação: a escala usa o horário para mostrar horários sem ninguém no começo e no fim do dia.
 export async function setEventHours(eventId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   const parsed = eventHoursSchema.safeParse(formToObject(formData));

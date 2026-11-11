@@ -15,3 +15,7 @@ export async function getActiveEvent() {
 export async function listEvents() {
   return db.query.events.findMany({ orderBy: desc(events.date) });
 }
+
+export async function getEvent(id: string) {
+  return (await db.query.events.findFirst({ where: eq(events.id, id) })) ?? null;
+}

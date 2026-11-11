@@ -179,6 +179,7 @@ export const ATTENDANCE_VIA_LABELS: Record<string, string> = {
   CADASTRO: "Cadastro novo",
   ENTREGA: "Entrega",
   ATENDIMENTO: "Atendimento",
+  IMPORTACAO: "Importação de planilha",
 };
 
 // Barracas (brindes saem em quantidade, sem registrar cada criança): por enquanto só no Kids.

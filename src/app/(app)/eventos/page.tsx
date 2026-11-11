@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Badge, Button, Card, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
+import { countPresentByEvent } from "@/lib/data/attendance";
 import { listEvents } from "@/lib/data/events";
 import { formatDate } from "@/lib/text";
 import { activateEvent, deactivateEvent } from "./actions";
@@ -25,7 +26,7 @@ export default function EventsPage() {
 
 async function EventList() {
   await requireAdmin();
-  const list = await listEvents();
+  const [list, present] = await Promise.all([listEvents(), countPresentByEvent()]);
 
   return (
     <div className="space-y-6">
@@ -40,9 +41,16 @@ async function EventList() {
               <p className="font-medium">
                 {ev.name} {ev.active && <Badge tone="emerald">Ativo</Badge>}
               </p>
-              <p className="text-sm text-stone-600">{formatDate(ev.date)}</p>
+              <p className="text-sm text-stone-600">
+                {formatDate(ev.date)} · {present.get(ev.id) ?? 0} {present.get(ev.id) === 1 ? "família presente" : "famílias presentes"}
+              </p>
             </div>
-            <EventHoursForm eventId={ev.id} start={ev.startTime?.slice(0, 5) ?? ""} end={ev.endTime?.slice(0, 5) ?? ""} />
+            <EventHoursForm eventId={ev.id} date={ev.date} start={ev.startTime?.slice(0, 5) ?? ""} end={ev.endTime?.slice(0, 5) ?? ""} />
+            {(present.get(ev.id) ?? 0) > 0 && (
+              <ButtonLink href={`/familias?evento=${ev.id}`} variant="secondary">
+                Ver famílias
+              </ButtonLink>
+            )}
             <form action={ev.active ? deactivateEvent.bind(null, ev.id) : activateEvent.bind(null, ev.id)}>
               <Button type="submit" variant="secondary">
                 {ev.active ? "Desativar" : "Ativar"}

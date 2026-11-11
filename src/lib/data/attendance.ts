@@ -61,3 +61,12 @@ export async function countReturningByEvent(eventIds: string[]) {
     )
     .groupBy(attendances.eventId);
 }
+
+// Quantas famílias estiveram em cada evento (lista de eventos).
+export async function countPresentByEvent(): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ eventId: attendances.eventId, n: count() })
+    .from(attendances)
+    .groupBy(attendances.eventId);
+  return new Map(rows.map((r) => [r.eventId, r.n]));
+}

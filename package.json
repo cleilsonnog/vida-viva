@@ -20,6 +20,8 @@
     "db:demo": "tsx scripts/seed-demo.ts",
     "db:demo:apagar": "tsx scripts/seed-demo.ts --apagar",
     "db:demo:pesquisa": "tsx scripts/seed-demo.ts --pesquisa",
+    "db:import:2024": "tsx scripts/import-familias-2024.ts",
+    "db:import:2024:neon": "test -f .env.neon || { echo 'Falta o arquivo .env.neon' >&2; exit 1; }; DOTENV_CONFIG_PATH=.env.neon tsx scripts/import-familias-2024.ts",
     "db:backup": "tsx scripts/backup.ts demo",
     "db:backup:neon": "test -f .env.neon || { echo 'Falta o arquivo .env.neon' >&2; exit 1; }; DOTENV_CONFIG_PATH=.env.neon tsx scripts/backup.ts producao"
   },

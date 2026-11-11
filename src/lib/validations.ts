@@ -235,8 +235,9 @@ export const eventSchema = z
   })
   .superRefine(checkTimeRange);
 
+// Data e horário de um evento já criado (a data de um evento importado pode chegar provisória).
 export const eventHoursSchema = z
-  .object({ startTime: optionalTime, endTime: optionalTime })
+  .object({ date: z.iso.date("Data inválida"), startTime: optionalTime, endTime: optionalTime })
   .superRefine(checkTimeRange);
 
 export const minStockSchema = z.object({

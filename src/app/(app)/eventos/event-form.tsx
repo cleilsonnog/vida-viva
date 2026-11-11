@@ -37,11 +37,14 @@ export function EventForm() {
   );
 }
 
-// Horário da ação de um evento já criado (a escala usa para achar horários sem ninguém).
-export function EventHoursForm({ eventId, start, end }: { eventId: string; start: string; end: string }) {
+// Data e horário da ação de um evento já criado (a escala usa o horário para achar horários sem ninguém).
+export function EventHoursForm({ eventId, date, start, end }: { eventId: string; date: string; start: string; end: string }) {
   const [state, action, pending] = useActionState(setEventHours.bind(null, eventId), undefined);
   return (
     <ActionForm action={action} className="flex flex-wrap items-end gap-2">
+      <Field label="Data" htmlFor={`date-${eventId}`} errors={state?.errors?.date}>
+        <Input id={`date-${eventId}`} name="date" type="date" required defaultValue={date} className="w-40" />
+      </Field>
       <Field label="Das" htmlFor={`start-${eventId}`} errors={state?.errors?.startTime}>
         <Input id={`start-${eventId}`} name="startTime" type="time" defaultValue={start} className="w-28" />
       </Field>
@@ -49,7 +52,7 @@ export function EventHoursForm({ eventId, start, end }: { eventId: string; start
         <Input id={`end-${eventId}`} name="endTime" type="time" defaultValue={end} className="w-28" />
       </Field>
       <Button type="submit" variant="secondary" disabled={pending}>
-        {pending ? "…" : state?.ok ? "Salvo" : "Salvar horário"}
+        {pending ? "…" : state?.ok ? "Salvo" : "Salvar"}
       </Button>
     </ActionForm>
   );

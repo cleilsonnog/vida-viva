@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, like, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
-import { families, followUps, people } from "@/db/schema";
+import { attendances, families, followUps, people } from "@/db/schema";
 import { canSeeSocial, hasArea, type CurrentUser } from "../auth";
 import { maskCpf, normalizeName, onlyDigits } from "../text";
 
@@ -12,23 +12,29 @@ export type FamilySummary = {
   neighborhood: string | null;
   responsibleName: string | null;
   members: number;
+  // Alguém da casa tem "CONFERIR:" na anotação (ex.: importação da planilha de 2024).
+  needsCheck: boolean;
 };
 
-// Busca por nome (sem acento), CPF, telefone ou número da ficha.
-export async function searchFamilies(q: string): Promise<FamilySummary[]> {
+const NEEDS_CHECK = sql<boolean>`coalesce(bool_or(${people.notes} like '%CONFERIR:%'), false)`;
+
+// Filtro da busca: nome (sem acento), CPF, telefone ou número da ficha.
+function searchFilter(q: string) {
   const digits = onlyDigits(q);
   const name = normalizeName(q);
-
-  let filter;
   if (q && digits.length === q.replace(/[\s.\-()/]/g, "").length) {
-    filter = or(
+    return or(
       digits.length <= 6 ? eq(families.code, Number(digits)) : undefined,
       digits.length >= 4 ? ilike(people.cpf, `%${digits}%`) : undefined,
       digits.length >= 4 ? ilike(families.phone, `%${digits}%`) : undefined,
     );
-  } else if (name) {
-    filter = ilike(people.searchName, `%${name}%`);
   }
+  return name ? ilike(people.searchName, `%${name}%`) : undefined;
+}
+
+// Busca por nome (sem acento), CPF, telefone ou número da ficha.
+export async function searchFamilies(q: string): Promise<FamilySummary[]> {
+  const filter = searchFilter(q);
 
   // Famílias que têm algum membro (ou dado da família) batendo com a busca.
   const matches = db
@@ -45,6 +51,7 @@ export async function searchFamilies(q: string): Promise<FamilySummary[]> {
       neighborhood: families.neighborhood,
       responsibleName: sql<string | null>`max(${people.fullName}) filter (where ${people.isResponsible})`,
       members: count(people.id),
+      needsCheck: NEEDS_CHECK,
     })
     .from(families)
     .leftJoin(people, eq(people.familyId, families.id))
@@ -54,6 +61,54 @@ export async function searchFamilies(q: string): Promise<FamilySummary[]> {
     .limit(30);
 
   return rows;
+}
+
+export const EVENT_FAMILIES_PAGE = 50;
+
+// Famílias presentes num evento, pela ordem da ficha. "conferir" = só as marcadas com CONFERIR.
+export async function listEventFamilies(eventId: string, opts: { q: string; onlyCheck: boolean; page: number }) {
+  const present = db.select({ id: attendances.familyId }).from(attendances).where(eq(attendances.eventId, eventId));
+  const filter = searchFilter(opts.q);
+  const matches = db
+    .selectDistinct({ id: families.id })
+    .from(families)
+    .leftJoin(people, eq(people.familyId, families.id))
+    .where(and(inArray(families.id, present), filter));
+  const checkIds = db
+    .selectDistinct({ id: people.familyId })
+    .from(people)
+    .where(like(people.notes, "%CONFERIR:%"));
+  const where = and(inArray(families.id, matches), opts.onlyCheck ? inArray(families.id, checkIds) : undefined);
+
+  const [rows, [totals], [all]] = await Promise.all([
+    db
+      .select({
+        id: families.id,
+        code: families.code,
+        status: families.status,
+        neighborhood: families.neighborhood,
+        responsibleName: sql<string | null>`max(${people.fullName}) filter (where ${people.isResponsible})`,
+        members: count(people.id),
+        needsCheck: NEEDS_CHECK,
+      })
+      .from(families)
+      .leftJoin(people, eq(people.familyId, families.id))
+      .where(where)
+      .groupBy(families.id)
+      .orderBy(asc(families.code))
+      .limit(EVENT_FAMILIES_PAGE)
+      .offset((opts.page - 1) * EVENT_FAMILIES_PAGE),
+    db.select({ n: count() }).from(families).where(where),
+    // Contagens do evento inteiro (sem a busca), para o cabeçalho.
+    db
+      .select({
+        present: count(),
+        toCheck: sql<number>`count(*) filter (where ${inArray(attendances.familyId, checkIds)})`.mapWith(Number),
+      })
+      .from(attendances)
+      .where(eq(attendances.eventId, eventId)),
+  ]);
+  return { rows, total: totals.n, present: all.present, toCheck: all.toCheck };
 }
 
 // Mesmo nome já cadastrado: provável duplicidade.
