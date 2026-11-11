@@ -369,6 +369,8 @@ export const serviceSchema = z.object({
   personId: z.uuid("Escolha quem foi atendido"),
   serviceTypeId: z.uuid("Escolha o serviço"),
   notes: optionalText(2000),
+  // Só no Espaço Social, com o tipo "Indicação ao programa de cestas": vai para quem avalia.
+  basketReason: optionalText(500),
 });
 
 export const serviceTypeSchema = z.object({

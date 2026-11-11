@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SocialFields, type SocialValues } from "@/components/social-fields";
 import { Button, Card, Field, FormMessage, Select, Textarea } from "@/components/ui";
+import { isBasketReferral } from "@/lib/social";
 import type { FormState } from "@/lib/validations";
 
 export function ServiceForm({
@@ -11,12 +12,15 @@ export function ServiceForm({
   people,
   types,
   social,
+  basketStatus,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   people: { id: string; label: string }[];
   types: { id: string; name: string }[];
   // Só no Espaço Social: a situação social da família, já preenchida com o que está gravado.
   social?: SocialValues;
+  // Só no Espaço Social: inscrição em aberto no programa de cestas (rótulo do status), se houver.
+  basketStatus?: string | null;
 }) {
   const [state, action, pending] = useActionState(serviceAction, undefined);
   // Família de uma pessoa só: já vem escolhida.
@@ -64,6 +68,23 @@ export function ServiceForm({
           </div>
           {e.serviceTypeId && <p className="text-sm text-red-700">{e.serviceTypeId[0]}</p>}
         </fieldset>
+
+        {social && isBasketReferral(types.find((t) => t.id === typeId)?.name ?? "") &&
+          (basketStatus ? (
+            <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              A família já está no programa de cestas ({basketStatus}). O atendimento fica registrado, mas não é criada
+              outra indicação.
+            </p>
+          ) : (
+            <Field
+              label="Motivo da indicação"
+              htmlFor="basketReason"
+              hint="Vai para a coordenação de Cadastro e de Cestas, que avalia. Escreva só o necessário para decidir; o que for sigiloso fica na observação."
+              errors={e.basketReason}
+            >
+              <Textarea id="basketReason" name="basketReason" rows={3} />
+            </Field>
+          ))}
 
         <Field
           label="Observação"

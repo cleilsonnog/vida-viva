@@ -4,14 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { families, people, services, serviceTypes } from "@/db/schema";
+import { basketEnrollments, families, people, services, serviceTypes } from "@/db/schema";
 import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
 import { requireServiceArea } from "@/lib/auth";
 import type { ServiceArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
-import { socialChanged, socialColumns } from "@/lib/social";
+import { isBasketReferral, socialChanged, socialColumns } from "@/lib/social";
 import { fieldErrors, serviceSchema, serviceTypeSchema, socialSchema, type FormState } from "@/lib/validations";
 
 const slug = (area: ServiceArea) => area.toLowerCase();
@@ -33,12 +33,16 @@ async function checkService(area: ServiceArea, familyId: string, formData: FormD
 
   const type = await db.query.serviceTypes.findFirst({
     where: and(eq(serviceTypes.id, input.serviceTypeId), eq(serviceTypes.area, area), eq(serviceTypes.active, true)),
-    columns: { id: true },
+    columns: { id: true, name: true },
   });
   if (!type) return { error: { errors: { serviceTypeId: ["Serviço inválido"] } } satisfies FormState };
 
   const event = await getActiveEvent();
-  return { row: { area, serviceTypeId: type.id, eventId: event?.id, familyId, personId: person.id, notes: input.notes } };
+  return {
+    row: { area, serviceTypeId: type.id, eventId: event?.id, familyId, personId: person.id, notes: input.notes },
+    typeName: type.name,
+    basketReason: input.basketReason,
+  };
 }
 
 // Qualquer voluntário da área registra o atendimento que fez.
@@ -80,8 +84,9 @@ export async function registerSocialService(familyId: string, _state: FormState,
   }
   if (checked.error) return checked.error;
   const social = socialColumns(socialParsed.data);
+  const referral = isBasketReferral(checked.typeName);
 
-  await db.transaction(async (tx) => {
+  const basket = await db.transaction(async (tx) => {
     const [before] = await tx
       .select({
         incomeRange: families.incomeRange,
@@ -106,11 +111,27 @@ export async function registerSocialService(familyId: string, _state: FormState,
       // Sem os valores: são dados sociais.
       await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { social: true } }, tx);
     }
+    if (!referral) return null;
+    // "Indicação ao programa de cestas": já cria a indicação (em avaliação). Se a família já tem
+    // uma inscrição em aberto, o índice único barra e fica só o atendimento.
+    // O motivo NÃO é a observação do atendimento: aquela é sigilosa do Social, este Cadastro e Cestas leem.
+    const [created] = await tx
+      .insert(basketEnrollments)
+      .values({ familyId, reason: checked.basketReason ?? "Indicada pelo Espaço Social." })
+      .onConflictDoNothing()
+      .returning({ id: basketEnrollments.id });
+    if (!created) return "aberta";
+    await audit(
+      { userId: user.id, action: "CREATE", entity: "basket_enrollment", entityId: created.id, details: { familyId, via: "SOCIAL" } },
+      tx,
+    );
+    return "indicada";
   });
 
   revalidatePath("/atendimentos/social");
   revalidatePath(`/familias/${familyId}`);
-  redirect(`/atendimentos/social/novo?familia=${familyId}&ok=1`);
+  if (basket) revalidatePath("/programa-cestas");
+  redirect(`/atendimentos/social/novo?familia=${familyId}&ok=1${basket ? `&cesta=${basket}` : ""}`);
 }
 
 export async function createServiceType(area: ServiceArea, _state: FormState, formData: FormData): Promise<FormState> {

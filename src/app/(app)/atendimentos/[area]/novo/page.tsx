@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { FamilySearch } from "@/components/family-search";
 import { ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { requireArea } from "@/lib/auth";
-import { AREA_LABELS, parseServiceArea } from "@/lib/constants";
+import { AREA_LABELS, ENROLLMENT_LABELS, parseServiceArea } from "@/lib/constants";
+import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
 import { listServiceTypes } from "@/lib/data/services";
 import { ageFrom } from "@/lib/text";
@@ -51,8 +52,14 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
     );
   }
 
-  const [family, types] = await Promise.all([getFamily(familyId, user), listServiceTypes(area)]);
+  const [family, types, enrollments] = await Promise.all([
+    getFamily(familyId, user),
+    listServiceTypes(area),
+    area === "SOCIAL" ? listFamilyEnrollments(familyId) : [],
+  ]);
   if (!family) notFound();
+  const openEnrollment = enrollments.find((e) => e.status !== "ENCERRADA");
+  const basketStatus = openEnrollment ? ENROLLMENT_LABELS[openEnrollment.status] : null;
   const responsible = family.people.find((p) => p.isResponsible);
 
   return (
@@ -63,6 +70,8 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
           {area === "SOCIAL"
             ? "Atendimento registrado e situação social salva."
             : "Atendimento registrado. Pode registrar outra pessoa da família."}
+          {query.cesta === "indicada" && " Família indicada ao programa de cestas: a coordenação vai avaliar."}
+          {query.cesta === "aberta" && " A família já tinha inscrição em aberto no programa de cestas; nenhuma nova foi criada."}
         </p>
       )}
       <Card className="flex flex-wrap items-center justify-between gap-3">
@@ -88,6 +97,7 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
           })}
           types={types}
           social={area === "SOCIAL" ? family : undefined}
+          basketStatus={basketStatus}
         />
       )}
     </div>
