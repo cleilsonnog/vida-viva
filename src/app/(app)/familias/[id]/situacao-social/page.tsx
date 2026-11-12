@@ -5,6 +5,7 @@ import { Loading, PageHeader } from "@/components/ui";
 import { canSeeSocial, requireUser } from "@/lib/auth";
 import { getFamily } from "@/lib/data/families";
 import { SocialForm } from "./social-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Situação social" };
 
@@ -20,7 +21,7 @@ export default function SocialSituationPage({ params }: PageProps<"/familias/[id
 async function SocialSituation({ params }: { params: PageProps<"/familias/[id]/situacao-social">["params"] }) {
   const [{ id }, user] = await Promise.all([params, requireUser()]);
   if (!canSeeSocial(user)) redirect("/sem-acesso");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const family = await getFamily(id, user);
   if (!family) notFound();
   const responsible = family.people.find((p) => p.isResponsible);

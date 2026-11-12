@@ -5,6 +5,7 @@ import { Loading, PageHeader } from "@/components/ui";
 import { requireArea } from "@/lib/auth";
 import { getFamily } from "@/lib/data/families";
 import { FamilyForm } from "./family-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Editar ficha" };
 
@@ -18,7 +19,7 @@ export default function EditFamilyPage({ params }: PageProps<"/familias/[id]/edi
 
 async function EditFamily({ params }: { params: PageProps<"/familias/[id]/editar">["params"] }) {
   const [{ id }, user] = await Promise.all([params, requireArea("CADASTRO")]);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const family = await getFamily(id, user);
   if (!family) notFound();
   const responsible = family.people.find((p) => p.isResponsible);

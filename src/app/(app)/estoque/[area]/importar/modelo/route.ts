@@ -19,9 +19,12 @@ export async function GET(_request: Request, ctx: RouteContext<"/estoque/[area]/
     SIZE_SUGGESTIONS[c.sizeType][0] ?? "",
     "0",
   ]);
-  const csv = [IMPORT_COLUMNS, ...examples]
-    .map((row) => row.map((cell) => (/[;"\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell)).join(";"))
-    .join("\r\n");
+  // Nome de categoria que começa com = + - @ o Excel executaria como fórmula: vai com apóstrofo na frente.
+  const cell = (value: string) => {
+    const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+    return /[;"\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  };
+  const csv = [IMPORT_COLUMNS, ...examples].map((row) => row.map(cell).join(";")).join("\r\n");
 
   return new Response(`﻿${csv}\r\n`, {
     headers: {

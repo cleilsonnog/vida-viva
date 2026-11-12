@@ -55,7 +55,7 @@ import {
   summarize,
 } from "@/lib/data/schedule";
 import { countPendingDonations, getLowStock } from "@/lib/data/stock";
-import { formatDate, formatTimeRange, todayIso } from "@/lib/text";
+import { eventLabel, formatDate, formatTimeRange, todayIso } from "@/lib/text";
 
 export default function HomePage() {
   return (
@@ -96,7 +96,7 @@ async function Home() {
           </h1>
           <p className="text-muted-foreground">
             {event
-              ? `Acompanhe o ${event.name.replace(/\s*\(demo\)$/, "")} em tempo real.`
+              ? `Acompanhe o ${eventLabel(event.name)} em tempo real.`
               : "Resumo da ação social."}
           </p>
         </div>

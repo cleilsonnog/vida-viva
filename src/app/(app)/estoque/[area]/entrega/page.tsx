@@ -21,7 +21,7 @@ import {
   listFamilyDeliveries,
   listRules,
 } from "@/lib/data/stock";
-import { ageFrom, formatDate, todayIso } from "@/lib/text";
+import { ageFrom, formatDate, isUuid, todayIso } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 import { deliver } from "../../actions";
 import { FamilySearch } from "@/components/family-search";
@@ -55,7 +55,7 @@ async function Delivery({ params, searchParams }: PageProps<"/estoque/[area]/ent
           </ButtonLink>
         }
       />
-      {/^[0-9a-f-]{36}$/i.test(familyId) ? (
+      {isUuid(familyId) ? (
         <FamilyDelivery area={area} familyId={familyId} user={user} saved={Boolean(query.ok)} />
       ) : (
         <FamilySearch

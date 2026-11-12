@@ -5,7 +5,7 @@ import { ButtonLink, Loading } from "@/components/ui";
 import { hasArea, isCoordinator, requireUser } from "@/lib/auth";
 import { AREA_LABELS, AREAS, areaSlug, parseArea } from "@/lib/constants";
 import { coverage, eventWindow, listSchedule, summarize } from "@/lib/data/schedule";
-import { formatDate, formatPhone, formatTimeRange } from "@/lib/text";
+import { eventLabel, formatDate, formatPhone, formatTimeRange } from "@/lib/text";
 import { resolveEvent } from "../../(app)/escala/shared";
 import { PrintButton } from "@/components/print-button";
 
@@ -70,7 +70,7 @@ async function PrintSchedule({ searchParams }: PageProps<"/imprimir/escala">) {
                     <p className="text-sm uppercase tracking-wide text-stone-600">Escala de voluntários</p>
                     <h1 className="text-2xl font-bold">{AREA_LABELS[area]}</h1>
                     <p className="text-sm">
-                      {event.name.replace(/\s*\(demo\)$/, "")} · {formatDate(event.date)}
+                      {eventLabel(event.name)} · {formatDate(event.date)}
                       {window && ` · ${window.start}–${window.end}`} · {sum.people} escalados
                       {sum.missing > 0 && ` · faltam ${sum.missing}`}
                     </p>

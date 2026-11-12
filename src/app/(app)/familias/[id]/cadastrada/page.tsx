@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getPresenceMap } from "@/lib/data/attendance";
 import { getActiveEvent } from "@/lib/data/events";
 import { getFamily } from "@/lib/data/families";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Família cadastrada" };
 
@@ -22,7 +23,7 @@ export default function FamilyCreatedPage(props: PageProps<"/familias/[id]/cadas
 
 async function FamilyCreated({ params }: PageProps<"/familias/[id]/cadastrada">) {
   const [{ id }, user] = await Promise.all([params, requireUser()]);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const family = await getFamily(id, user);
   if (!family) notFound();
 

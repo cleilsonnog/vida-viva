@@ -1,8 +1,8 @@
-import { joinBenefits } from "./benefits";
+import { joinBenefits, splitBenefits } from "./benefits";
 import { normalizeName } from "./text";
 import type { SocialInput } from "./validations";
 
-type SocialColumns = {
+export type SocialColumns = {
   incomeRange: SocialInput["incomeRange"];
   housing: SocialInput["housing"];
   governmentBenefits: string | null;
@@ -19,12 +19,19 @@ export function socialColumns(input: SocialInput): SocialColumns {
   };
 }
 
-// Só marca "atualizada por/em" quando alguma resposta mudou de fato (salvar sem mexer não conta).
+// Benefícios pelo significado: o texto livre antigo ("BPC") e o novo ("BPC/LOAS") são a mesma resposta.
+const canonicalBenefits = (text: string | null) => {
+  const { keys, other } = splitBenefits(text);
+  return joinBenefits(keys, other || null);
+};
+
+// Só marca "atualizada por/em" quando alguma resposta mudou de fato (salvar sem mexer não conta,
+// nem a ficha antiga cujos benefícios só mudariam de grafia).
 export function socialChanged(before: SocialColumns, after: SocialColumns): boolean {
   return (
     before.incomeRange !== after.incomeRange ||
     (before.housing ?? null) !== (after.housing ?? null) ||
-    (before.governmentBenefits ?? null) !== (after.governmentBenefits ?? null) ||
+    canonicalBenefits(before.governmentBenefits) !== canonicalBenefits(after.governmentBenefits) ||
     (before.socialNotes ?? null) !== (after.socialNotes ?? null)
   );
 }

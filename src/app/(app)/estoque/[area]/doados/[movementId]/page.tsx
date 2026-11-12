@@ -11,10 +11,10 @@ import { searchSchema } from "@/lib/validations";
 import { assignRecipient } from "../../../actions";
 import { FamilySearch } from "@/components/family-search";
 import { RecipientForm } from "./recipient-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Informar destinatário" };
 
-const UUID = /^[0-9a-f-]{36}$/i;
 
 export default function AssignPage(props: PageProps<"/estoque/[area]/doados/[movementId]">) {
   return (
@@ -27,12 +27,12 @@ export default function AssignPage(props: PageProps<"/estoque/[area]/doados/[mov
 async function Assign({ params, searchParams }: PageProps<"/estoque/[area]/doados/[movementId]">) {
   const [{ area: slug, movementId }, query] = await Promise.all([params, searchParams]);
   const area = parseStockArea(slug);
-  if (!area || !UUID.test(movementId)) notFound();
+  if (!area || !isUuid(movementId)) notFound();
   const user = await requireArea(area);
   const [donation] = await listPendingDonations(area, movementId);
   if (!donation) notFound();
 
-  const familyId = typeof query.familia === "string" && UUID.test(query.familia) ? query.familia : null;
+  const familyId = isUuid(query.familia) ? query.familia : null;
   const family = familyId ? await getFamily(familyId, user) : null;
   const here = `/estoque/${slug}/doados/${movementId}`;
   const action = assignRecipient.bind(null, area, movementId);

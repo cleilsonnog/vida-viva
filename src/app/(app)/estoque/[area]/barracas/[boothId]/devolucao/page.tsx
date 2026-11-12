@@ -8,6 +8,7 @@ import { getBooth, getBoothItems } from "@/lib/data/booths";
 import { getActiveEvent } from "@/lib/data/events";
 import { returnFromBooth } from "../../actions";
 import { BoothLinesForm } from "../../booth-lines-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Devolver sobra da barraca" };
 
@@ -22,7 +23,7 @@ export default function ReturnPage(props: PageProps<"/estoque/[area]/barracas/[b
 async function Return({ params }: PageProps<"/estoque/[area]/barracas/[boothId]/devolucao">) {
   const { area: slug, boothId } = await params;
   const area = parseStockArea(slug);
-  if (!area || !isBoothArea(area) || !/^[0-9a-f-]{36}$/i.test(boothId)) notFound();
+  if (!area || !isBoothArea(area) || !isUuid(boothId)) notFound();
   await requireArea(area);
   const [booth, event] = await Promise.all([getBooth(area, boothId), getActiveEvent()]);
   if (!booth) notFound();

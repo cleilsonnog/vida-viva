@@ -8,6 +8,7 @@ import { describeVariant, MOVEMENT_LABELS, parseStockArea } from "@/lib/constant
 import { getItem, listItemMovements } from "@/lib/data/stock";
 import { adjustStock } from "../../../actions";
 import { AdjustmentForm } from "./adjustment-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Item do estoque" };
 
@@ -22,7 +23,7 @@ export default function ItemPage(props: PageProps<"/estoque/[area]/itens/[itemId
 async function Item({ params }: PageProps<"/estoque/[area]/itens/[itemId]">) {
   const { area: slug, itemId } = await params;
   const area = parseStockArea(slug);
-  if (!area || !/^[0-9a-f-]{36}$/i.test(itemId)) notFound();
+  if (!area || !isUuid(itemId)) notFound();
   const user = await requireArea(area);
   const item = await getItem(area, itemId);
   if (!item) notFound();

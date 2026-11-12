@@ -14,7 +14,7 @@ import {
 } from "@/db/schema";
 import type { StockArea } from "../constants";
 import { countReturningByEvent } from "./attendance";
-import { todayIso } from "../text";
+import { eventLabel, todayIso } from "../text";
 
 // Números e séries do painel da página inicial. Sempre filtrados pelas áreas de quem vê.
 
@@ -155,7 +155,7 @@ export async function getNewByEvent(limit = 6) {
   // Voltaram = presentes no evento (check-in, entrega ou atendimento) que já tinham cadastro antes.
   const back = await countReturningByEvent(ids);
   return list.reverse().map((e) => ({
-    event: e.name.replace(/\s*\(demo\)$/, ""),
+    event: eventLabel(e.name),
     date: e.date,
     novos: fresh.find((f) => f.eventId === e.id)?.n ?? 0,
     retornos: back.find((b) => b.eventId === e.id)?.n ?? 0,

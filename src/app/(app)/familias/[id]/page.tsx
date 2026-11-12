@@ -33,7 +33,7 @@ import { getPresenceMap, listFamilyAttendances } from "@/lib/data/attendance";
 import { getActiveEvent } from "@/lib/data/events";
 import { listFamilyServices } from "@/lib/data/services";
 import { listFamilyDistributions } from "@/lib/data/stock";
-import { ageFrom, formatCpf, formatDate, formatPhone } from "@/lib/text";
+import { ageFrom, eventLabel, formatCpf, formatDate, formatPhone, isUuid } from "@/lib/text";
 import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
 import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
 import { PresenceControl } from "@/components/presence-control";
@@ -52,7 +52,7 @@ export default function FamilyPage(props: PageProps<"/familias/[id]">) {
 
 async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   const [{ id }, user] = await Promise.all([params, requireUser()]);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const family = await getFamily(id, user);
   if (!family) notFound();
 
@@ -121,7 +121,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
               value={
                 attended.length
                   ? attended
-                      .map((a) => `${a.name.replace(/\s*\(demo\)$/, "")}${a.peopleCount ? ` (${a.peopleCount})` : ""}`)
+                      .map((a) => `${eventLabel(a.name)}${a.peopleCount ? ` (${a.peopleCount})` : ""}`)
                       .join(" · ")
                   : "Nenhuma registrada"
               }

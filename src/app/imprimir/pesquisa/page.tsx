@@ -14,7 +14,7 @@ import {
   SURVEY_WAIT,
   SURVEY_YES_NO,
 } from "@/lib/survey";
-import { formatDate } from "@/lib/text";
+import { eventLabel, formatDate } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Imprimir pesquisa" };
 
@@ -30,7 +30,7 @@ export default function PrintSurveyPage() {
 
 async function PrintSurvey() {
   const [, event] = await Promise.all([requireUser(), getActiveEvent()]);
-  const eventLine = event ? `${event.name.replace(/\s*\(demo\)$/, "")} · ${formatDate(event.date)}` : null;
+  const eventLine = event ? `${eventLabel(event.name)} · ${formatDate(event.date)}` : null;
 
   return (
     <div className="mx-auto w-full max-w-3xl bg-white p-6 text-stone-900 print:max-w-none print:p-0">

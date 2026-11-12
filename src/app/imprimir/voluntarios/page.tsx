@@ -6,7 +6,7 @@ import { PrintButton } from "@/components/print-button";
 import { ButtonLink, Loading } from "@/components/ui";
 import { coordinatedAreas, requireUser } from "@/lib/auth";
 import { getActiveEvent } from "@/lib/data/events";
-import { formatDate } from "@/lib/text";
+import { eventLabel, formatDate } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Imprimir cadastro de voluntários" };
 
@@ -44,7 +44,7 @@ async function PrintVolunteers() {
           <p className="text-sm uppercase tracking-wide text-stone-600">Vida Viva</p>
           <h1 className="text-2xl font-bold">Cadastro de voluntários</h1>
           <p className="text-sm">
-            {event ? `${event.name.replace(/\s*\(demo\)$/, "")} · ${formatDate(event.date)}` : "Data: ____/____/______"}
+            {event ? `${eventLabel(event.name)} · ${formatDate(event.date)}` : "Data: ____/____/______"}
             {" · "}Responsável: ______________________________
           </p>
         </div>

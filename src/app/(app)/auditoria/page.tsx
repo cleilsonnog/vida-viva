@@ -5,10 +5,10 @@ import { Button, ButtonLink, Card, Field, Input, Loading, PageHeader, Select } f
 import { describeAudit, AUDIT_ACTIONS, AUDIT_ENTITIES } from "@/lib/audit-labels";
 import { requireAdmin } from "@/lib/auth";
 import { AUDIT_PAGE_SIZE, listAuditLogs, listAuditUsers, type AuditFilters } from "@/lib/data/audit";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Auditoria" };
 
-const UUID = /^[0-9a-f-]{36}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function AuditPage(props: PageProps<"/auditoria">) {
@@ -30,7 +30,7 @@ async function Audit({ searchParams }: PageProps<"/auditoria">) {
   const q = await searchParams;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
   const filters: AuditFilters = {
-    userId: UUID.test(str(q.quem)) ? str(q.quem) : undefined,
+    userId: isUuid(str(q.quem)) ? str(q.quem) : undefined,
     entity: str(q.oque) in AUDIT_ENTITIES ? str(q.oque) : undefined,
     action: str(q.acao) in AUDIT_ACTIONS ? str(q.acao) : undefined,
     from: ISO.test(str(q.de)) ? str(q.de) : undefined,

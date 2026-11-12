@@ -1,3 +1,14 @@
+// ID do banco (uuid) vindo da URL ou do navegador: confere o formato antes de consultar
+// (um texto qualquer numa coluna uuid vira erro 500 no Postgres).
+export function isUuid(v: unknown): v is string {
+  return typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+}
+
+// Nome do evento para mostrar: sem o "(demo)" dos eventos da demonstração.
+export function eventLabel(name: string): string {
+  return name.replace(/\s*\(demo\)$/, "");
+}
+
 // Minúsculo e sem acento: "José Antônio" -> "jose antonio".
 export function normalizeName(value: string): string {
   return value

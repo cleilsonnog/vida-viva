@@ -9,6 +9,7 @@ import { getActiveEvent } from "@/lib/data/events";
 import { listAvailableItems } from "@/lib/data/stock";
 import { sendToBooth } from "../../actions";
 import { BoothLinesForm } from "../../booth-lines-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Levar brindes para a barraca" };
 
@@ -23,7 +24,7 @@ export default function SendPage(props: PageProps<"/estoque/[area]/barracas/[boo
 async function Send({ params }: PageProps<"/estoque/[area]/barracas/[boothId]/saida">) {
   const { area: slug, boothId } = await params;
   const area = parseStockArea(slug);
-  if (!area || !isBoothArea(area) || !/^[0-9a-f-]{36}$/i.test(boothId)) notFound();
+  if (!area || !isBoothArea(area) || !isUuid(boothId)) notFound();
   await requireArea(area);
   const [booth, event, available] = await Promise.all([getBooth(area, boothId), getActiveEvent(), listAvailableItems(area)]);
   if (!booth || !booth.active) notFound();

@@ -7,6 +7,7 @@ import { isBoothArea, parseStockArea } from "@/lib/constants";
 import { getBooth, getBoothTally } from "@/lib/data/booths";
 import { getActiveEvent } from "@/lib/data/events";
 import { Tally } from "./tally";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Contador da barraca" };
 
@@ -21,7 +22,7 @@ export default function TallyPage(props: PageProps<"/estoque/[area]/barracas/[bo
 async function TallyScreen({ params }: PageProps<"/estoque/[area]/barracas/[boothId]/contador">) {
   const { area: slug, boothId } = await params;
   const area = parseStockArea(slug);
-  if (!area || !isBoothArea(area) || !/^[0-9a-f-]{36}$/i.test(boothId)) notFound();
+  if (!area || !isBoothArea(area) || !isUuid(boothId)) notFound();
   await requireArea(area);
   const [booth, event] = await Promise.all([getBooth(area, boothId), getActiveEvent()]);
   if (!booth || !booth.active) notFound();

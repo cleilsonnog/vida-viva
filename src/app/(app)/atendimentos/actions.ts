@@ -11,7 +11,8 @@ import { requireServiceArea } from "@/lib/auth";
 import type { ServiceArea } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
-import { isBasketReferral, socialChanged, socialColumns } from "@/lib/social";
+import { isBasketReferral, socialColumns } from "@/lib/social";
+import { saveSocialSituation } from "@/lib/social-update";
 import { fieldErrors, serviceSchema, serviceTypeSchema, socialSchema, type FormState } from "@/lib/validations";
 
 const slug = (area: ServiceArea) => area.toLowerCase();
@@ -87,30 +88,13 @@ export async function registerSocialService(familyId: string, _state: FormState,
   const referral = isBasketReferral(checked.typeName);
 
   const basket = await db.transaction(async (tx) => {
-    const [before] = await tx
-      .select({
-        incomeRange: families.incomeRange,
-        housing: families.housing,
-        governmentBenefits: families.governmentBenefits,
-        socialNotes: families.socialNotes,
-      })
-      .from(families)
-      .where(eq(families.id, familyId))
-      .for("update");
     const [row] = await tx
       .insert(services)
       .values({ ...checked.row, userId: user.id })
       .returning({ id: services.id });
     await markPresent(tx, { familyId, eventId: checked.row.eventId, userId: user.id, via: "ATENDIMENTO" });
     await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area: "SOCIAL", familyId } }, tx);
-    if (before && socialChanged(before, social)) {
-      await tx
-        .update(families)
-        .set({ ...social, socialUpdatedAt: new Date(), socialUpdatedBy: user.id })
-        .where(eq(families.id, familyId));
-      // Sem os valores: são dados sociais.
-      await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { social: true } }, tx);
-    }
+    await saveSocialSituation(tx, familyId, social, user.id);
     if (!referral) return null;
     // "Indicação ao programa de cestas": já cria a indicação (em avaliação). Se a família já tem
     // uma inscrição em aberto, o índice único barra e fica só o atendimento.

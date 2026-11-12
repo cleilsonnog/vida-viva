@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/auth";
 import { resetPassword, updateUser } from "../actions";
 import { ResetPassword } from "../reset-password";
 import { UserForm } from "../user-form";
+import { isUuid } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Editar voluntário" };
 
@@ -25,7 +26,7 @@ export default function EditUserPage({ params }: PageProps<"/voluntarios/[id]">)
 
 async function EditUser({ params }: { params: PageProps<"/voluntarios/[id]">["params"] }) {
   const [{ id }] = await Promise.all([params, requireAdmin()]);
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const user = await db.query.users.findFirst({
     where: eq(users.id, id),
     columns: { id: true, name: true, email: true, phone: true, isAdmin: true, active: true },

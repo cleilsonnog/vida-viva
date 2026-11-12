@@ -9,7 +9,7 @@ import { AREA_LABELS, ENROLLMENT_LABELS, parseServiceArea } from "@/lib/constant
 import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
 import { listServiceTypes } from "@/lib/data/services";
-import { ageFrom } from "@/lib/text";
+import { ageFrom, isUuid } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 import { registerService, registerSocialService } from "../../actions";
 import { ServiceForm } from "./service-form";
@@ -29,7 +29,7 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
   const area = parseServiceArea(slug);
   if (!area) notFound();
   const user = await requireArea(area);
-  const familyId = typeof query.familia === "string" && /^[0-9a-f-]{36}$/i.test(query.familia) ? query.familia : null;
+  const familyId = isUuid(query.familia) ? query.familia : null;
 
   const header = (
     <PageHeader

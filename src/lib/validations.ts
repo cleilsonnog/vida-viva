@@ -23,7 +23,7 @@ import {
   RELATIONSHIPS,
   SIZE_TYPES,
 } from "./constants";
-import { isValidCpf, onlyDigits } from "./text";
+import { isValidCpf, onlyDigits, todayIso } from "./text";
 
 // Mensagens padrão do Zod em português.
 z.config(z.locales.ptBR());
@@ -47,7 +47,7 @@ const optionalDate = z
   .union([z.iso.date({ error: "Data inválida" }), z.literal("")])
   .nullish()
   .transform((v) => v || null)
-  .refine((v) => !v || v <= new Date().toISOString().slice(0, 10), "Data no futuro");
+  .refine((v) => !v || v <= todayIso(), "Data no futuro");
 
 const cpf = z
   .string()
@@ -263,7 +263,7 @@ export const donationLineSchema = z.object({
 export const donationSchema = z.object({
   receivedAt: z.iso
     .date("Data inválida")
-    .refine((v) => v <= new Date().toISOString().slice(0, 10), "Data no futuro"),
+    .refine((v) => v <= todayIso(), "Data no futuro"),
   donor: optionalText(120),
   notes: optionalText(500),
   lines: z.array(donationLineSchema).min(1, "Inclua pelo menos um item").max(100),

@@ -12,8 +12,9 @@ import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
 import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
 import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
-import { socialChanged, socialColumns } from "@/lib/social";
-import { normalizeName } from "@/lib/text";
+import { socialColumns } from "@/lib/social";
+import { saveSocialSituation } from "@/lib/social-update";
+import { isUuid, normalizeName } from "@/lib/text";
 import {
   checkInSchema,
   familySchema,
@@ -203,25 +204,7 @@ export async function updateSocialSituation(familyId: string, _state: FormState,
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
   const social = socialColumns(parsed.data);
 
-  await db.transaction(async (tx) => {
-    const [before] = await tx
-      .select({
-        incomeRange: families.incomeRange,
-        housing: families.housing,
-        governmentBenefits: families.governmentBenefits,
-        socialNotes: families.socialNotes,
-      })
-      .from(families)
-      .where(eq(families.id, familyId))
-      .for("update");
-    if (!before || !socialChanged(before, social)) return;
-    await tx
-      .update(families)
-      .set({ ...social, socialUpdatedAt: new Date(), socialUpdatedBy: user.id })
-      .where(eq(families.id, familyId));
-    // Sem os valores: são dados sociais.
-    await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { social: true } }, tx);
-  });
+  await db.transaction((tx) => saveSocialSituation(tx, familyId, social, user.id));
 
   revalidatePath(`/familias/${familyId}`);
   redirect(`/familias/${familyId}`);
@@ -376,7 +359,7 @@ export async function checkIn(familyId: string, peopleCount: number | null): Pro
 // Marcou a família errada: desfaz. Se ela já recebeu entrega ou atendimento no evento, a presença é real.
 export async function undoCheckIn(familyId: string): Promise<CheckInResult> {
   const user = await requireUser();
-  if (!/^[0-9a-f-]{36}$/i.test(familyId)) return { ok: false, message: "Família não encontrada." };
+  if (!isUuid(familyId)) return { ok: false, message: "Família não encontrada." };
   const event = await getActiveEvent();
   if (!event) return { ok: false, message: "Sem evento ativo." };
 

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { getPresenceMap } from "@/lib/data/attendance";
 import { getActiveEvent, getEvent } from "@/lib/data/events";
 import { EVENT_FAMILIES_PAGE, listEventFamilies, searchFamilies } from "@/lib/data/families";
-import { formatDate } from "@/lib/text";
+import { formatDate, isUuid } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 
 export const metadata: Metadata = { title: "Famílias" };
@@ -31,7 +31,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
   await requireUser();
   const query = await searchParams;
   const { q } = searchSchema.parse(query);
-  const eventId = typeof query.evento === "string" && /^[0-9a-f-]{36}$/i.test(query.evento) ? query.evento : null;
+  const eventId = isUuid(query.evento) ? query.evento : null;
   const filterEvent = eventId ? await getEvent(eventId) : null;
   const onlyCheck = query.conferir === "1";
   const page = Math.max(1, Number.parseInt(typeof query.pagina === "string" ? query.pagina : "", 10) || 1);
