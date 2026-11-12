@@ -11,7 +11,7 @@ export function ResetPassword({ action: resetAction }: { action: (state: UserFor
     <Card className="space-y-3">
       <h2 className="text-lg font-medium">Senha</h2>
       {state?.tempPassword && state.email ? (
-        <TempPassword email={state.email} password={state.tempPassword} />
+        <TempPassword email={state.email} password={state.tempPassword} phone={state.phone} />
       ) : (
         <>
           <p className="text-sm text-stone-600">

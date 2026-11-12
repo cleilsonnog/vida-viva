@@ -32,7 +32,8 @@ function readForm(formData: FormData) {
 const EMAIL_TAKEN = { errors: { email: ["Já existe um voluntário com este e-mail."] } };
 
 // Resultado do cadastro: a senha temporária aparece uma única vez para o admin repassar.
-export type UserFormState = (NonNullable<FormState> & { tempPassword?: string; email?: string }) | undefined;
+// `phone` (só dígitos, com DDD) vai junto para o botão "Enviar por WhatsApp".
+export type UserFormState = (NonNullable<FormState> & { tempPassword?: string; email?: string; phone?: string | null }) | undefined;
 
 export async function createUser(_state: UserFormState, formData: FormData): Promise<UserFormState> {
   const admin = await requireAdmin();
@@ -58,7 +59,7 @@ export async function createUser(_state: UserFormState, formData: FormData): Pro
   }
 
   revalidatePath("/voluntarios");
-  return { ok: true, tempPassword, email: data.email };
+  return { ok: true, tempPassword, email: data.email, phone: data.phone };
 }
 
 export async function updateUser(
@@ -115,12 +116,12 @@ export async function resetPassword(userId: string): Promise<UserFormState> {
         sessionVersion: sql`${users.sessionVersion} + 1`,
       })
       .where(eq(users.id, userId))
-      .returning({ email: users.email });
+      .returning({ email: users.email, phone: users.phone });
     await audit({ userId: admin.id, action: "RESET_PASSWORD", entity: "user", entityId: userId }, tx);
     return updated;
   });
   if (!user) return { message: "Voluntário não encontrado." };
-  return { ok: true, tempPassword, email: user.email };
+  return { ok: true, tempPassword, email: user.email, phone: user.phone };
 }
 
 // Voluntário sem e-mail: sugere o primeiro "nome.sobrenome[N]@vidaviva.local" livre.

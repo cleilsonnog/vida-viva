@@ -41,7 +41,7 @@ export function MemberActions({
         )}
       </div>
       {state?.tempPassword && state.email ? (
-        <TempPassword email={state.email} password={state.tempPassword} />
+        <TempPassword email={state.email} password={state.tempPassword} phone={state.phone} />
       ) : (
         <FormMessage state={state} />
       )}

@@ -64,7 +64,7 @@ export async function addTeamMember(area: Area, _state: UserFormState, formData:
     throw error;
   }
   revalidatePath("/equipe");
-  return { ok: true, tempPassword, email };
+  return { ok: true, tempPassword, email, phone };
 }
 
 // Tira só desta área (a conta continua). Coordenador não tira outro coordenador nem a si mesmo.
@@ -88,7 +88,7 @@ export async function resetTeamPassword(area: Area, userId: string): Promise<Use
   const coordinator = await requireTeamArea(area);
   const member = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { id: true, email: true, isAdmin: true, active: true },
+    columns: { id: true, email: true, phone: true, isAdmin: true, active: true },
     with: { areas: { columns: { area: true, role: true } } },
   });
   if (!member || !member.active || !member.areas.some((a) => a.area === area)) return { message: "Voluntário não encontrado." };
@@ -105,5 +105,5 @@ export async function resetTeamPassword(area: Area, userId: string): Promise<Use
       .where(eq(users.id, userId));
     await audit({ userId: coordinator.id, action: "RESET_PASSWORD", entity: "user", entityId: userId, details: { area } }, tx);
   });
-  return { ok: true, tempPassword, email: member.email };
+  return { ok: true, tempPassword, email: member.email, phone: member.phone };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { ActionForm } from "@/components/action-form";
 import { PasswordInput } from "@/components/password-input";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
@@ -8,6 +8,16 @@ import { login } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, undefined);
+
+  // Link do WhatsApp (/login?u=joao.silva): já preenche o login e põe o cursor na senha.
+  // Lido no navegador para a página continuar estática (sem searchParams no servidor).
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search).get("u");
+    const email = document.getElementById("email") as HTMLInputElement | null;
+    if (!u || !email || email.value) return;
+    email.value = u.slice(0, 120);
+    document.getElementById("password")?.focus();
+  }, []);
 
   return (
     <ActionForm action={action} className="space-y-4">

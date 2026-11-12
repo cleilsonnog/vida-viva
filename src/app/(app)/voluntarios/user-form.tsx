@@ -32,7 +32,7 @@ export function UserForm({
   if (state?.tempPassword && state.email) {
     return (
       <div className="space-y-4">
-        <TempPassword email={state.email} password={state.tempPassword} />
+        <TempPassword email={state.email} password={state.tempPassword} phone={state.phone} />
         <div className="flex gap-2">
           <ButtonLink href="/voluntarios">Voltar para voluntários</ButtonLink>
           {/* Recarrega a página: volta um formulário limpo. */}

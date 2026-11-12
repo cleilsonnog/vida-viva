@@ -1,15 +1,26 @@
 "use client";
 
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { isInternalEmail } from "@/lib/login";
 
 // Mostrada uma única vez: depois disso só o voluntário sabe a senha dele.
-export function TempPassword({ email, password }: { email: string; password: string }) {
+// `phone` (dígitos com DDD): abre o WhatsApp direto na conversa da pessoa; sem ele, o WhatsApp pede o contato.
+export function TempPassword({ email, password, phone }: { email: string; password: string; phone?: string | null }) {
   const [copied, setCopied] = useState(false);
   // Login interno (sem e-mail): a pessoa entra só com "nome.sobrenome".
   const login = isInternalEmail(email) ? email.split("@")[0] : email;
-  const text = `Acesso ao Vida Viva\n${login === email ? "E-mail" : "Login"}: ${login}\nSenha temporária: ${password}\nNo primeiro acesso você vai criar a sua senha.`;
+  // Só aparece depois de salvar (no navegador), então o endereço do site já é conhecido.
+  // O link preenche só o login: a senha NUNCA vai no endereço (fica no histórico e nos registros).
+  const link = `${typeof window === "undefined" ? "" : window.location.origin}/login?u=${encodeURIComponent(login)}`;
+  const text = [
+    "Seu acesso ao Vida Viva (ação social da Igreja Semeando Família):",
+    `Entre por este link: ${link}`,
+    `${login === email ? "E-mail" : "Login"}: ${login}`,
+    `Senha temporária: ${password}`,
+    "No primeiro acesso você vai criar a sua própria senha. Não repasse esta mensagem.",
+  ].join("\n");
+  const whatsapp = `https://wa.me/${phone ? `55${phone}` : ""}?text=${encodeURIComponent(text)}`;
 
   async function copy() {
     try {
@@ -30,14 +41,25 @@ export function TempPassword({ email, password }: { email: string; password: str
         Repasse ao voluntário agora: ela não aparece de novo. No primeiro acesso ele cria a senha dele, e esta deixa
         de valer.
       </p>
-      <button
-        type="button"
-        onClick={copy}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
-      >
-        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-        {copied ? "Copiado" : "Copiar mensagem para enviar"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-700 px-4 font-medium text-white hover:bg-brand-800"
+        >
+          <MessageCircle className="size-4" />
+          {phone ? "Enviar por WhatsApp" : "Enviar por WhatsApp (escolher contato)"}
+        </a>
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium text-stone-800 hover:bg-stone-50"
+        >
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {copied ? "Copiado" : "Copiar mensagem"}
+        </button>
+      </div>
     </div>
   );
 }

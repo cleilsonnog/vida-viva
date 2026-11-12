@@ -44,7 +44,7 @@ export function AddMemberForm({
           {pending ? "Salvando…" : "Adicionar à equipe"}
         </Button>
       </ActionForm>
-      {state?.tempPassword && state.email && <TempPassword email={state.email} password={state.tempPassword} />}
+      {state?.tempPassword && state.email && <TempPassword email={state.email} password={state.tempPassword} phone={state.phone} />}
     </div>
   );
 }
