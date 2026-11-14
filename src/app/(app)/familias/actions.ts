@@ -4,17 +4,17 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { attendances, distributions, families, followUps, people, services } from "@/db/schema";
+import { attendances, basketEnrollments, distributions, families, followUps, people, services } from "@/db/schema";
 import { markPresent } from "@/lib/attendance";
 import { audit } from "@/lib/audit";
-import { canEditPeople, canSeeSocial, hasArea, requireArea, requireUser } from "@/lib/auth";
+import { canEditPeople, canSeeSocial, hasArea, requireAdmin, requireArea, requireUser } from "@/lib/auth";
 import { CONSENT_VERSION } from "@/lib/constants";
 import { getActiveEvent } from "@/lib/data/events";
-import { findPersonByCpf, findPossibleDuplicates } from "@/lib/data/families";
+import { ANONYMIZED_MESSAGE, findPersonByCpf, findPossibleDuplicates, isAnonymized } from "@/lib/data/families";
 import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
 import { socialColumns } from "@/lib/social";
 import { saveSocialSituation } from "@/lib/social-update";
-import { isUuid, normalizeName } from "@/lib/text";
+import { isUuid, normalizeName, todayIso } from "@/lib/text";
 import {
   checkInSchema,
   familySchema,
@@ -176,6 +176,7 @@ export async function updateFamily(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireArea("CADASTRO");
+  if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   const parsed = familySchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -199,6 +200,7 @@ export async function updateFamily(
 // Guarda quem e quando mudou, só se algo mudou de fato (socialChanged).
 export async function updateSocialSituation(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   if (!canSeeSocial(user)) redirect("/sem-acesso");
   const parsed = socialSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
@@ -220,6 +222,7 @@ export async function savePerson(
   formData: FormData,
 ): Promise<FormState> {
   const user = await requireUser();
+  if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   if (personId && !canEditPeople(user)) {
     return { message: "Só o Cadastro ou um coordenador altera uma pessoa já cadastrada. Peça a eles." };
   }
@@ -280,7 +283,7 @@ export async function removePerson(familyId: string, personId: string): Promise<
   const user = await requireArea("CADASTRO", { coordinator: true });
   const person = await db.query.people.findFirst({
     where: and(eq(people.id, personId), eq(people.familyId, familyId)),
-    columns: { isResponsible: true, fullName: true },
+    columns: { isResponsible: true },
   });
   if (!person) return { message: "Pessoa não encontrada." };
   if (person.isResponsible) return { message: "Não é possível remover o responsável da família." };
@@ -289,7 +292,8 @@ export async function removePerson(familyId: string, personId: string): Promise<
     await db.transaction(async (tx) => {
       await tx.delete(people).where(eq(people.id, personId));
       await audit(
-        { userId: user.id, action: "DELETE", entity: "person", entityId: personId, details: { fullName: person.fullName } },
+        // Sem o nome: auditoria não guarda dado pessoal (e a ficha pode ser anonimizada depois).
+        { userId: user.id, action: "DELETE", entity: "person", entityId: personId, details: { familyId } },
         tx,
       );
     });
@@ -311,6 +315,7 @@ export async function addFollowUp(
 ): Promise<FormState> {
   // Visitas e ligações: só o Acompanhamento registra.
   const user = await requireArea("ACOMPANHAMENTO");
+  if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   const parsed = followUpSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -332,6 +337,7 @@ export type CheckInResult = { ok: true; peopleCount: number | null } | { ok: fal
 // quantas pessoas vieram; em branco não apaga o número já informado.
 export async function checkIn(familyId: string, peopleCount: number | null): Promise<CheckInResult> {
   const user = await requireUser();
+  if (await isAnonymized(familyId)) return { ok: false, message: ANONYMIZED_MESSAGE };
   const parsed = checkInSchema.safeParse({ familyId, peopleCount });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const event = await getActiveEvent();
@@ -378,4 +384,110 @@ export async function undoCheckIn(familyId: string): Promise<CheckInResult> {
   if (blocked) return { ok: false, message: "Esta família já recebeu entrega ou atendimento hoje: a presença fica." };
   revalidatePath("/familias", "layout");
   return { ok: true, peopleCount: null };
+}
+
+// ---------------------------------------------------------------------------
+// Pedido da família (LGPD) e cadastro por engano: só o admin, confirmando com o nº da ficha.
+// ---------------------------------------------------------------------------
+
+const REMOVED_NAME = "Dados removidos";
+
+async function confirmFamily(familyId: string, formData: FormData) {
+  if (!isUuid(familyId)) return { error: { message: "Família não encontrada." } satisfies FormState };
+  const family = await db.query.families.findFirst({
+    where: eq(families.id, familyId),
+    columns: { id: true, code: true, anonymizedAt: true },
+  });
+  if (!family) return { error: { message: "Família não encontrada." } satisfies FormState };
+  if (String(formData.get("confirm") ?? "").trim() !== String(family.code)) {
+    return { error: { errors: { confirm: [`Digite ${family.code} para confirmar`] } } satisfies FormState };
+  }
+  return { family };
+}
+
+// Apaga os dados pessoais e mantém só os números: o nº da ficha (nunca é reaproveitado), as entregas
+// (o estoque continua batendo) e as presenças e atendimentos (os relatórios não mudam).
+// Fica bairro e cidade (estatística, sem identificar ninguém), gênero e parentesco.
+export async function anonymizeFamily(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const checked = await confirmFamily(familyId, formData);
+  if (checked.error) return checked.error;
+  if (checked.family.anonymizedAt) return { message: "Os dados desta ficha já foram apagados." };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(families)
+      .set({
+        phone: null,
+        street: null,
+        number: null,
+        reference: null,
+        incomeRange: "NAO_INFORMADO",
+        housing: null,
+        governmentBenefits: null,
+        socialNotes: null,
+        socialUpdatedAt: null,
+        socialUpdatedBy: null,
+        consentAt: null,
+        consentVersion: null,
+        consentCollectedBy: null,
+        anonymizedAt: new Date(),
+        anonymizedBy: admin.id,
+      })
+      .where(eq(families.id, familyId));
+    await tx
+      .update(people)
+      .set({ fullName: REMOVED_NAME, searchName: "", cpf: null, birthDate: null, notes: null, shirtSize: null, pantsSize: null, shoeSize: null })
+      .where(eq(people.familyId, familyId));
+    // Visitas e ligações são só texto sobre a família: saem inteiras.
+    await tx.delete(followUps).where(eq(followUps.familyId, familyId));
+    // Atendimentos e entregas ficam (contagens e estoque), sem as observações.
+    await tx.update(services).set({ notes: null }).where(eq(services.familyId, familyId));
+    await tx
+      .update(distributions)
+      .set({
+        notes: null,
+        overrideReason: sql`case when ${distributions.overrideReason} is null then null else 'Removido a pedido da família (LGPD)' end`,
+      })
+      .where(eq(distributions.familyId, familyId));
+    // Programa de cestas: sem o motivo; inscrição em aberto é encerrada.
+    await tx.update(basketEnrollments).set({ reason: null }).where(eq(basketEnrollments.familyId, familyId));
+    await tx
+      .update(basketEnrollments)
+      .set({ status: "ENCERRADA", endDate: todayIso() })
+      .where(and(eq(basketEnrollments.familyId, familyId), sql`${basketEnrollments.status} <> 'ENCERRADA'`));
+    await audit({ userId: admin.id, action: "ANONYMIZE", entity: "family", entityId: familyId, details: { code: checked.family.code } }, tx);
+  });
+
+  revalidatePath(`/familias/${familyId}`);
+  return { ok: true, message: "Dados pessoais apagados." };
+}
+
+// Cadastro feito por engano (duplicado, teste): apaga tudo, mas só se a família nunca recebeu entrega
+// nem atendimento — senão o estoque e os relatórios mudariam. Para esses casos, use anonymizeFamily.
+export async function deleteFamily(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const checked = await confirmFamily(familyId, formData);
+  if (checked.error) return checked.error;
+  const IN_USE = "Esta família já tem entregas ou atendimentos. Use \"Apagar dados pessoais\".";
+
+  const [[given], [served]] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int` }).from(distributions).where(eq(distributions.familyId, familyId)),
+    db.select({ n: sql<number>`count(*)::int` }).from(services).where(eq(services.familyId, familyId)),
+  ]);
+  if (given.n > 0 || served.n > 0) return { message: IN_USE };
+
+  try {
+    await db.transaction(async (tx) => {
+      // Pessoas, presenças, visitas e inscrições saem junto (cascade).
+      await tx.delete(families).where(eq(families.id, familyId));
+      await audit({ userId: admin.id, action: "DELETE", entity: "family", entityId: familyId, details: { code: checked.family.code } }, tx);
+    });
+  } catch (error) {
+    // Uma entrega registrada no mesmo instante: o banco barra.
+    if (isForeignKeyViolation(error)) return { message: IN_USE };
+    throw error;
+  }
+  revalidatePath("/familias");
+  redirect(`/familias?excluida=${checked.family.code}`);
 }

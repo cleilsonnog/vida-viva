@@ -14,6 +14,7 @@ import { formToObject, isUniqueViolation } from "@/lib/forms";
 import { isBasketReferral, socialColumns } from "@/lib/social";
 import { saveSocialSituation } from "@/lib/social-update";
 import { fieldErrors, serviceSchema, serviceTypeSchema, socialSchema, type FormState } from "@/lib/validations";
+import { ANONYMIZED_MESSAGE, isAnonymized } from "@/lib/data/families";
 
 const slug = (area: ServiceArea) => area.toLowerCase();
 
@@ -24,6 +25,7 @@ async function checkService(area: ServiceArea, familyId: string, formData: FormD
     return { error: { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." } satisfies FormState };
   }
   const input = parsed.data;
+  if (await isAnonymized(familyId)) return { error: { message: ANONYMIZED_MESSAGE } satisfies FormState };
 
   const [person] = await db
     .select({ id: people.id })

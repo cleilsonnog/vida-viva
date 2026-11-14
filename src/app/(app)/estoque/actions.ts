@@ -32,6 +32,7 @@ import {
   type ImportLine,
 } from "@/lib/stock-import";
 import { todayIso } from "@/lib/text";
+import { ANONYMIZED_MESSAGE, isAnonymized } from "@/lib/data/families";
 import {
   adjustmentSchema,
   categorySchema,
@@ -327,9 +328,10 @@ export async function deliver(
 
   const family = await db.query.families.findFirst({
     where: eq(families.id, familyId),
-    columns: { id: true },
+    columns: { id: true, anonymizedAt: true },
   });
   if (!family) return { message: "Família não encontrada." };
+  if (family.anonymizedAt) return { message: ANONYMIZED_MESSAGE };
 
   // A pessoa é opcional: sem ela, a entrega fica para a família.
   if (perPerson && input.personId) {
@@ -567,6 +569,7 @@ export async function assignRecipient(
 
   if (input.mode === "FAMILIA") {
     if (!familyId) return { message: "Escolha a família." };
+    if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
     if (input.personId) {
       const person = await db.query.people.findFirst({
         where: and(eq(people.id, input.personId), eq(people.familyId, familyId)),

@@ -171,6 +171,9 @@ export const families = pgTable(
     consentCollectedBy: uuid("consent_collected_by").references(() => users.id),
     firstEventId: uuid("first_event_id").references(() => events.id),
     createdBy: uuid("created_by").references(() => users.id),
+    // Dados pessoais apagados a pedido da família (LGPD): a ficha fica só com números (entregas, presenças).
+    anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    anonymizedBy: uuid("anonymized_by").references(() => users.id),
     ...timestamps,
   },
   (t) => [index("families_phone_idx").on(t.phone)],

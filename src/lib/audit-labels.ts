@@ -9,6 +9,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   LOGIN_FAILED: "errou a senha ao entrar",
   CREATE: "criou",
   IMPORT: "importou",
+  ANONYMIZE: "apagou os dados pessoais",
   UPDATE: "alterou",
   DELETE: "excluiu",
   ACTIVATE: "ativou",
@@ -68,6 +69,11 @@ export function describeAudit(e: Entry): string {
   if (e.entity === "donation_batch" && e.action === "CREATE") {
     const origem = typeof d.import === "string" ? ` pela planilha ${d.import}` : "";
     return `registrou doação de ${d.total ?? "?"} itens${area ? ` em ${area}` : ""}${origem}`;
+  }
+  if (e.entity === "family" && (e.action === "ANONYMIZE" || e.action === "DELETE") && typeof d.code === "number") {
+    return e.action === "ANONYMIZE"
+      ? `apagou os dados pessoais da ficha nº ${d.code} (pedido da família)`
+      : `excluiu a ficha nº ${d.code} (cadastro por engano)`;
   }
   if (e.entity === "family" && e.action === "IMPORT") {
     return `importou ${d.criadas ?? "?"} famílias da planilha ${d.arquivo ?? ""}${d.evento ? ` (${d.evento})` : ""}`;

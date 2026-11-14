@@ -54,8 +54,16 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
   };
   const pages = listing ? Math.max(1, Math.ceil(listing.total / EVENT_FAMILIES_PAGE)) : 1;
 
+  // Depois de "Excluir ficha" (admin): confirma qual número saiu.
+  const deleted = typeof query.excluida === "string" && /^\d{1,7}$/.test(query.excluida) ? query.excluida : null;
+
   return (
     <>
+      {deleted && (
+        <p role="status" className="mb-4 rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
+          Ficha nº {deleted} excluída. O número não será usado de novo.
+        </p>
+      )}
       {filterEvent && listing && (
         <Card className="mb-4 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">

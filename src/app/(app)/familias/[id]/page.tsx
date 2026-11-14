@@ -28,7 +28,7 @@ import {
   type Area,
 } from "@/lib/constants";
 import { listFamilyEnrollments } from "@/lib/data/baskets";
-import { getFamily } from "@/lib/data/families";
+import { countFamilyRecords, getFamily } from "@/lib/data/families";
 import { getPresenceMap, listFamilyAttendances } from "@/lib/data/attendance";
 import { getActiveEvent } from "@/lib/data/events";
 import { listFamilyServices } from "@/lib/data/services";
@@ -38,6 +38,7 @@ import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
 import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
 import { PresenceControl } from "@/components/presence-control";
 import { FollowUpForm } from "./follow-up-form";
+import { FamilyAdmin } from "./family-admin";
 import { RemovePersonButton } from "./remove-person-button";
 
 export const metadata: Metadata = { title: "Ficha da família" };
@@ -68,6 +69,9 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   // CPF inteiro (formatado) só para o Cadastro; os outros já recebem mascarado do getFamily.
   const seeCpf = hasArea(user, "CADASTRO");
   const canRemove = isCoordinator(user, "CADASTRO");
+  // Dados apagados a pedido (LGPD): a ficha só mostra números e não aceita registros novos.
+  const anonymized = !!family.anonymizedAt;
+  const records = user.isAdmin ? await countFamilyRecords(family.id) : null;
   const address = [
     [family.street, family.number].filter(Boolean).join(", "),
     family.neighborhood,
@@ -83,14 +87,16 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
           <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
           <h1 className="text-2xl font-semibold">{responsible?.fullName ?? "Família sem responsável"}</h1>
           <div className="mt-1 flex gap-2">
-            {family.status === "RAPIDO" ? (
+            {anonymized ? (
+              <Badge tone="red">Dados apagados a pedido da família em {formatDate(family.anonymizedAt!)}</Badge>
+            ) : family.status === "RAPIDO" ? (
               <Badge tone="amber">Ficha incompleta — completar</Badge>
             ) : (
               <Badge tone="emerald">Ficha completa</Badge>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-start justify-end gap-2">
+        <div className={`flex flex-wrap items-start justify-end gap-2 ${anonymized ? "hidden" : ""}`}>
           {event && <PresenceControl familyId={family.id} members={family.people.length} present={present} />}
           {canSocial && (
             <ButtonLink href={`/atendimentos/social/novo?familia=${family.id}`} variant="secondary">
@@ -155,9 +161,11 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-lg font-medium">Pessoas da casa ({family.people.length})</h2>
-          <ButtonLink href={`/familias/${family.id}/membros/novo`} variant="secondary">
-            + Adicionar pessoa
-          </ButtonLink>
+          {!anonymized && (
+            <ButtonLink href={`/familias/${family.id}/membros/novo`} variant="secondary">
+              + Adicionar pessoa
+            </ButtonLink>
+          )}
         </div>
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
           {family.people.map((p) => {
@@ -190,12 +198,12 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                   {p.notes && <p className="mt-1 whitespace-pre-line text-sm text-stone-700">{p.notes}</p>}
                 </div>
                 <div className="flex items-center gap-4 text-sm">
-                  {canEditPerson && (
+                  {canEditPerson && !anonymized && (
                     <Link href={`/familias/${family.id}/membros/${p.id}`} className="text-brand-800 underline">
                       Editar
                     </Link>
                   )}
-                  {canRemove && !p.isResponsible && (
+                  {canRemove && !p.isResponsible && !anonymized && (
                     <RemovePersonButton familyId={family.id} personId={p.id} name={p.fullName} />
                   )}
                 </div>
@@ -207,7 +215,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
 
       <FamilyDistributions familyId={family.id} user={user} areas={ownAreas} />
 
-      {canSeeBasketProgram(user) && <BasketProgram familyId={family.id} user={user} />}
+      {canSeeBasketProgram(user) && !anonymized && <BasketProgram familyId={family.id} user={user} />}
 
       <FamilyServices familyId={family.id} user={user} areas={ownAreas} />
 
@@ -215,7 +223,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
         <section className="space-y-3">
           <h2 className="text-lg font-medium">Acompanhamento</h2>
           {/* Visitas e ligações: o Acompanhamento registra; o Espaço Social só lê. */}
-          {canAddFollowUp(user) && (
+          {canAddFollowUp(user) && !anonymized && (
             <Card>
               <FollowUpForm familyId={family.id} />
             </Card>
@@ -240,6 +248,15 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
             </ol>
           )}
         </section>
+      )}
+
+      {records && (
+        <FamilyAdmin
+          familyId={family.id}
+          code={family.code}
+          anonymized={anonymized}
+          canDelete={records.distributions === 0 && records.services === 0}
+        />
       )}
     </div>
   );

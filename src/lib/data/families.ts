@@ -1,9 +1,9 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, like, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/db";
-import { attendances, families, followUps, people } from "@/db/schema";
+import { attendances, distributions, families, followUps, people, services } from "@/db/schema";
 import { canSeeFullHistory, canSeeSocial, hasArea, type CurrentUser } from "../auth";
-import { maskCpf, normalizeName, onlyDigits } from "../text";
+import { isUuid, maskCpf, normalizeName, onlyDigits } from "../text";
 
 export type FamilySummary = {
   id: string;
@@ -183,4 +183,22 @@ export async function getPerson(familyId: string, personId: string) {
   return db.query.people.findFirst({
     where: and(eq(people.id, personId), eq(people.familyId, familyId)),
   });
+}
+
+export const ANONYMIZED_MESSAGE = "Os dados desta ficha foram apagados a pedido da família. Para atender de novo, faça um cadastro novo.";
+
+// Ficha anonimizada (dados apagados a pedido, LGPD): não recebe mais dados pessoais nem novos registros.
+export async function isAnonymized(familyId: string) {
+  if (!isUuid(familyId)) return false;
+  const row = await db.query.families.findFirst({ where: eq(families.id, familyId), columns: { anonymizedAt: true } });
+  return !!row?.anonymizedAt;
+}
+
+// Para o admin decidir entre excluir (cadastro por engano) e anonimizar: há entrega ou atendimento?
+export async function countFamilyRecords(familyId: string) {
+  const [[d], [s]] = await Promise.all([
+    db.select({ n: count() }).from(distributions).where(eq(distributions.familyId, familyId)),
+    db.select({ n: count() }).from(services).where(eq(services.familyId, familyId)),
+  ]);
+  return { distributions: d.n, services: s.n };
 }

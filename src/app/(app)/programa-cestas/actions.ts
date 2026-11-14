@@ -10,6 +10,7 @@ import { ENROLLMENT_TRANSITIONS, type EnrollmentStatus } from "@/lib/constants";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
 import { todayIso } from "@/lib/text";
 import { enrollmentSchema, fieldErrors, type FormState } from "@/lib/validations";
+import { ANONYMIZED_MESSAGE, isAnonymized } from "@/lib/data/families";
 
 function refresh(familyId: string) {
   revalidatePath("/programa-cestas");
@@ -20,6 +21,7 @@ function refresh(familyId: string) {
 // Qualquer voluntário de Acompanhamento, CESTAS ou Espaço Social indica a família; ela entra em avaliação.
 export async function openEnrollment(familyId: string, _state: FormState, formData: FormData): Promise<FormState> {
   const user = await requireBasketProgram();
+  if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   const parsed = enrollmentSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
