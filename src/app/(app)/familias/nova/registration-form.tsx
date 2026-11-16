@@ -76,17 +76,17 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
           >
             <Input id="r-cpf" name="responsible.cpf" inputMode="numeric" autoComplete="off" />
           </Field>
-          <Field label="Telefone (WhatsApp)" htmlFor="phone" errors={errors.phone}>
+          <Field label="Telefone (WhatsApp)" htmlFor="phone" hint="Opcional" errors={errors.phone}>
             <Input id="phone" name="phone" type="tel" inputMode="tel" placeholder="(11) 91234-5678" />
           </Field>
           <Field label="Data de nascimento" htmlFor="r-birth" errors={errors["responsible.birthDate"]}>
-            <Input id="r-birth" name="responsible.birthDate" type="date" />
+            <Input id="r-birth" name="responsible.birthDate" type="date" required />
           </Field>
           <Field label="Gênero" htmlFor="r-gender" errors={errors["responsible.gender"]}>
-            <Select id="r-gender" name="responsible.gender" options={GENDER_LABELS} placeholder="—" />
+            <Select id="r-gender" name="responsible.gender" options={GENDER_LABELS} placeholder="Escolha…" required />
           </Field>
           <Field label="Bairro" htmlFor="neighborhood" errors={errors.neighborhood}>
-            <Input id="neighborhood" name="neighborhood" />
+            <Input id="neighborhood" name="neighborhood" required />
           </Field>
         </div>
         <SizeFields prefix="responsible" idPrefix="r" errors={errors} hidden={!complete} />
@@ -98,15 +98,15 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
             <h2 className="text-lg font-medium">Endereço</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Rua" htmlFor="street" errors={errors.street}>
-                <Input id="street" name="street" />
+                <Input id="street" name="street" required={complete} />
               </Field>
-              <Field label="Número" htmlFor="number" errors={errors.number}>
-                <Input id="number" name="number" />
+              <Field label="Número" htmlFor="number" hint="Sem número? Escreva S/N" errors={errors.number}>
+                <Input id="number" name="number" required={complete} />
               </Field>
               <Field label="Cidade" htmlFor="city" errors={errors.city}>
-                <Input id="city" name="city" />
+                <Input id="city" name="city" required={complete} />
               </Field>
-              <Field label="Ponto de referência" htmlFor="reference" errors={errors.reference}>
+              <Field label="Ponto de referência" htmlFor="reference" hint="Opcional" errors={errors.reference}>
                 <Input id="reference" name="reference" />
               </Field>
             </div>
@@ -148,10 +148,10 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
             </Field>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Nascimento" htmlFor={`m${key}-birth`} errors={errors[`members.${i}.birthDate`]}>
-                <Input id={`m${key}-birth`} name={`members.${i}.birthDate`} type="date" />
+                <Input id={`m${key}-birth`} name={`members.${i}.birthDate`} type="date" required />
               </Field>
-              <Field label="Gênero" htmlFor={`m${key}-gender`}>
-                <Select id={`m${key}-gender`} name={`members.${i}.gender`} options={GENDER_LABELS} placeholder="—" />
+              <Field label="Gênero" htmlFor={`m${key}-gender`} errors={errors[`members.${i}.gender`]}>
+                <Select id={`m${key}-gender`} name={`members.${i}.gender`} options={GENDER_LABELS} placeholder="Escolha…" required />
               </Field>
               <Field label="Parentesco" htmlFor={`m${key}-rel`}>
                 <Select

@@ -38,6 +38,9 @@ CLAUDE.md
 # instruções locais do Claude (só nesta máquina)
 CLAUDE.local.md
 
+# planos de trabalho locais (só nesta máquina)
+/docs/plano-filial.md
+
 # vercel
 .vercel
 

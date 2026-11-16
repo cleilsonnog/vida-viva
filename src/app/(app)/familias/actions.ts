@@ -20,6 +20,7 @@ import {
   familySchema,
   fieldErrors,
   followUpSchema,
+  newPersonSchema,
   personSchema,
   registrationSchema,
   socialSchema,
@@ -226,7 +227,8 @@ export async function savePerson(
   if (personId && !canEditPeople(user)) {
     return { message: "Só o Cadastro ou um coordenador altera uma pessoa já cadastrada. Peça a eles." };
   }
-  const parsed = personSchema.safeParse(formToObject(formData));
+  // Pessoa nova: nascimento e gênero obrigatórios; edição de quem já existe, não.
+  const parsed = (personId ? personSchema : newPersonSchema).safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;
 

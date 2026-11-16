@@ -50,10 +50,18 @@ export function PersonForm({ familyId, person, lockedCpf }: { familyId: string; 
             </Field>
           )}
           <Field label="Data de nascimento" htmlFor="birthDate" errors={e.birthDate}>
-            <Input id="birthDate" name="birthDate" type="date" defaultValue={person?.birthDate ?? ""} />
+            {/* Pessoa nova: obrigatório; editar quem já existe, não (fichas antigas sem a data). */}
+            <Input id="birthDate" name="birthDate" type="date" required={!person} defaultValue={person?.birthDate ?? ""} />
           </Field>
-          <Field label="Gênero" htmlFor="gender">
-            <Select id="gender" name="gender" options={GENDER_LABELS} placeholder="—" defaultValue={person?.gender ?? ""} />
+          <Field label="Gênero" htmlFor="gender" errors={e.gender}>
+            <Select
+              id="gender"
+              name="gender"
+              options={GENDER_LABELS}
+              placeholder={person ? "—" : "Escolha…"}
+              required={!person}
+              defaultValue={person?.gender ?? ""}
+            />
           </Field>
           {person?.isResponsible ? (
             <input type="hidden" name="relationship" value="RESPONSAVEL" />

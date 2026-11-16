@@ -49,6 +49,22 @@ const optionalDate = z
   .transform((v) => v || null)
   .refine((v) => !v || v <= todayIso(), "Data no futuro");
 
+// Obrigatórios do responsável no cadastro (nov/2026): sem eles a ficha não serve para separar roupas
+// por idade e gênero nem para achar a família de novo.
+const requiredBirthDate = z
+  .string({ error: "Informe a data de nascimento" })
+  .trim()
+  .min(1, "Informe a data de nascimento")
+  .pipe(z.iso.date({ error: "Data inválida" }))
+  .refine((v) => v <= todayIso(), "Data no futuro");
+
+const requiredText = (label: string, max: number) =>
+  z
+    .string({ error: `Informe ${label}` })
+    .trim()
+    .min(2, `Informe ${label}`)
+    .max(max, `Máximo de ${max} caracteres`);
+
 const cpf = z
   .string()
   .trim()
@@ -120,22 +136,28 @@ export const REGISTRATION_MODES = ["RAPIDO", "COMPLETO"] as const;
 
 const sizes = { shirtSize: true, pantsSize: true, shoeSize: true } as const;
 
+// Nascimento e gênero obrigatórios para toda pessoa nova (cadastro e "Adicionar pessoa"). Na edição de quem
+// já existe continuam opcionais (fichas antigas/importadas não têm e precisam poder ser corrigidas).
+const requiredPersonFields = {
+  birthDate: requiredBirthDate,
+  gender: z.enum(GENDERS, { error: "Escolha o gênero" }),
+};
+
+// Pessoa nova adicionada pela ficha.
+export const newPersonSchema = personSchema.extend(requiredPersonFields);
+
 // Pessoa no cadastro. CPF de membro e tamanhos só valem no modo completo (a action descarta no rápido).
-export const registrationMemberSchema = personSchema.pick({
-  fullName: true,
-  cpf: true,
-  birthDate: true,
-  gender: true,
-  relationship: true,
-  ...sizes,
-});
+export const registrationMemberSchema = personSchema
+  .pick({ fullName: true, cpf: true, relationship: true, ...sizes })
+  .extend(requiredPersonFields);
 
 // Um schema para os dois modos: os campos da ficha completa são todos opcionais.
 export const registrationSchema = z.object({
   mode: z.enum(REGISTRATION_MODES).default("RAPIDO"),
-  responsible: personSchema.pick({ fullName: true, cpf: true, birthDate: true, gender: true, ...sizes }),
+  // Responsável: nome, nascimento, gênero e bairro obrigatórios; CPF e telefone opcionais.
+  responsible: personSchema.pick({ fullName: true, cpf: true, ...sizes }).extend(requiredPersonFields),
   phone,
-  neighborhood: optionalText(80),
+  neighborhood: requiredText("o bairro", 80),
   street: optionalText(120),
   number: optionalText(20),
   city: optionalText(80),
@@ -143,7 +165,17 @@ export const registrationSchema = z.object({
   // Situação social não entra no cadastro: é do Acompanhamento e do Espaço Social.
   consent: z.literal(true, { error: "É preciso registrar o consentimento" }),
   members: z.array(registrationMemberSchema).max(20, "Máximo de 20 membros"),
-});
+})
+  // Cadastro completo: endereço obrigatório (só o ponto de referência é opcional).
+  .superRefine((v, ctx) => {
+    if (v.mode !== "COMPLETO") return;
+    const missing = [
+      ["street", "Informe a rua"],
+      ["number", "Informe o número (sem número: S/N)"],
+      ["city", "Informe a cidade"],
+    ] as const;
+    for (const [field, message] of missing) if (!v[field]) ctx.addIssue({ code: "custom", path: [field], message });
+  });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 // Situação social: editada pelo Acompanhamento (ficha) e no atendimento do Espaço Social.
