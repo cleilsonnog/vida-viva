@@ -30,8 +30,21 @@ async function EditFamily({ params }: { params: PageProps<"/familias/[id]/editar
         title={`Ficha nº ${family.code}`}
         description={responsible?.fullName ?? undefined}
       />
-      {/* Só os campos do formulário: pessoas e acompanhamentos não vão ao navegador. */}
+      {/* Só os campos do formulário (página só do Cadastro, que vê CPF e RG inteiros): anotações e acompanhamentos não vão. */}
       <FamilyForm
+        people={family.people.map((p) => ({
+          id: p.id,
+          fullName: p.fullName,
+          cpf: p.cpf,
+          rg: p.rg,
+          birthDate: p.birthDate,
+          gender: p.gender,
+          relationship: p.relationship,
+          isResponsible: p.isResponsible,
+          shirtSize: p.shirtSize,
+          pantsSize: p.pantsSize,
+          shoeSize: p.shoeSize,
+        }))}
         family={{
           id: family.id,
           status: family.status,

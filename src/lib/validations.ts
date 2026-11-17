@@ -196,15 +196,38 @@ export const socialSchema = z.object({
 });
 export type SocialInput = z.infer<typeof socialSchema>;
 
-export const familySchema = z.object({
-  phone,
-  street: optionalText(120),
-  number: optionalText(20),
-  neighborhood: optionalText(80),
-  city: optionalText(80),
-  reference: optionalText(200),
-  markComplete: checkbox,
-});
+// Pessoa da casa na "Editar ficha" (só quem já existe: incluir e remover continuam na ficha).
+export const familyPersonSchema = personSchema
+  .pick({ fullName: true, cpf: true, rg: true, birthDate: true, gender: true, relationship: true, ...sizes })
+  .extend({ id: z.uuid() });
+
+// "Editar ficha" (Cadastro): contato, endereço e as pessoas da casa, como no cadastro completo.
+// Tudo opcional para não travar fichas antigas; ao marcar "cadastro completo", exige o mesmo do cadastro completo.
+export const familySchema = z
+  .object({
+    phone,
+    street: optionalText(120),
+    number: optionalText(20),
+    neighborhood: optionalText(80),
+    city: optionalText(80),
+    reference: optionalText(200),
+    markComplete: checkbox,
+    people: z.array(familyPersonSchema).max(30).default([]),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.markComplete) return;
+    const required = [
+      ["neighborhood", "Informe o bairro"],
+      ["street", "Informe a rua"],
+      ["number", "Informe o número (sem número: S/N)"],
+      ["city", "Informe a cidade"],
+    ] as const;
+    for (const [field, message] of required) if (!v[field]) ctx.addIssue({ code: "custom", path: [field], message });
+    v.people.forEach((p, i) => {
+      if (!p.birthDate) ctx.addIssue({ code: "custom", path: ["people", i, "birthDate"], message: "Informe a data de nascimento" });
+      if (!p.gender) ctx.addIssue({ code: "custom", path: ["people", i, "gender"], message: "Escolha o gênero" });
+    });
+  });
 export type FamilyInput = z.infer<typeof familySchema>;
 
 export const followUpSchema = z.object({

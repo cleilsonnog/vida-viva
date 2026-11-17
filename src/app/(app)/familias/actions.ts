@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -181,19 +181,61 @@ export async function updateFamily(
   const user = await requireArea("CADASTRO");
   if (await isAnonymized(familyId)) return { message: ANONYMIZED_MESSAGE };
   const parsed = familySchema.safeParse(formToObject(formData));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
 
   // Só dados de cadastro: a situação social é do Acompanhamento e do Social (updateSocialSituation).
-  const { phone, street, number, neighborhood, city, reference, markComplete } = parsed.data;
-  await db.transaction(async (tx) => {
-    const updated = await tx
-      .update(families)
-      .set({ phone, street, number, neighborhood, city, reference, ...(markComplete && { status: "COMPLETO" as const }) })
-      .where(eq(families.id, familyId))
-      .returning({ id: families.id });
-    if (!updated.length) return;
-    await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId }, tx);
-  });
+  const { phone, street, number, neighborhood, city, reference, markComplete, people: edited } = parsed.data;
+
+  // CPF repetido na própria ficha ou já usado em outra família (o banco também barra, mas assim o erro cai no campo).
+  const seen = new Map<string, number>();
+  for (const [i, p] of edited.entries()) {
+    if (!p.cpf) continue;
+    if (seen.has(p.cpf)) return { errors: { [`people.${i}.cpf`]: ["CPF repetido nesta ficha."] }, message: "Confira os campos destacados." };
+    seen.set(p.cpf, i);
+  }
+  if (seen.size) {
+    const taken = await db
+      .select({ cpf: people.cpf })
+      .from(people)
+      .where(and(inArray(people.cpf, [...seen.keys()]), ne(people.familyId, familyId)));
+    if (taken.length) {
+      return { errors: { [`people.${seen.get(taken[0].cpf!)}.cpf`]: [CPF_TAKEN] }, message: "Confira os campos destacados." };
+    }
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(families)
+        .set({ phone, street, number, neighborhood, city, reference, ...(markComplete && { status: "COMPLETO" as const }) })
+        .where(eq(families.id, familyId))
+        .returning({ id: families.id });
+      if (!updated.length) return;
+      // Só pessoas desta família (o id vem do navegador). Anotações não estão no formulário: ficam como estão.
+      const current = await tx
+        .select({ id: people.id, isResponsible: people.isResponsible })
+        .from(people)
+        .where(eq(people.familyId, familyId));
+      const responsible = new Map(current.map((p) => [p.id, p.isResponsible]));
+      for (const p of edited) {
+        if (!responsible.has(p.id)) continue;
+        const { id, ...values } = p;
+        await tx
+          .update(people)
+          .set({
+            ...values,
+            searchName: normalizeName(values.fullName),
+            // "Responsável" só se define no cadastro; os outros não podem virar responsável aqui.
+            relationship: responsible.get(id) ? "RESPONSAVEL" : values.relationship === "RESPONSAVEL" ? "OUTRO" : values.relationship,
+          })
+          .where(and(eq(people.id, id), eq(people.familyId, familyId)));
+      }
+      await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { people: edited.length } }, tx);
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "people_cpf_unique")) return { message: CPF_TAKEN };
+    throw error;
+  }
 
   revalidatePath(`/familias/${familyId}`);
   redirect(`/familias/${familyId}`);
