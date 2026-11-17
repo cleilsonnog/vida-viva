@@ -76,6 +76,9 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
           >
             <Input id="r-cpf" name="responsible.cpf" inputMode="numeric" autoComplete="off" />
           </Field>
+          <Field label="RG" htmlFor="r-rg" hint="Opcional. Útil quando a pessoa não sabe o CPF" errors={errors["responsible.rg"]}>
+            <Input id="r-rg" name="responsible.rg" autoCapitalize="characters" autoComplete="off" />
+          </Field>
           <Field label="Telefone (WhatsApp)" htmlFor="phone" hint="Opcional" errors={errors.phone}>
             <Input id="phone" name="phone" type="tel" inputMode="tel" placeholder="(11) 91234-5678" />
           </Field>
@@ -164,9 +167,14 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
             </div>
             {canComplete && (
               <div hidden={!complete} className="space-y-3">
-                <Field label="CPF" htmlFor={`m${key}-cpf`} errors={errors[`members.${i}.cpf`]}>
-                  <Input id={`m${key}-cpf`} name={`members.${i}.cpf`} inputMode="numeric" autoComplete="off" />
-                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="CPF" htmlFor={`m${key}-cpf`} errors={errors[`members.${i}.cpf`]}>
+                    <Input id={`m${key}-cpf`} name={`members.${i}.cpf`} inputMode="numeric" autoComplete="off" />
+                  </Field>
+                  <Field label="RG" htmlFor={`m${key}-rg`} errors={errors[`members.${i}.rg`]}>
+                    <Input id={`m${key}-rg`} name={`members.${i}.rg`} autoCapitalize="characters" autoComplete="off" />
+                  </Field>
+                </div>
                 <SizeFields prefix={`members.${i}`} idPrefix={`m${key}`} errors={errors} />
               </div>
             )}
@@ -197,6 +205,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
                 </Link>{" "}
                 — ficha nº {d.familyCode}
                 {d.birthDate && `, nascido(a) em ${formatDate(d.birthDate)}`}
+                {d.sameRg ? " · mesmo RG" : " · mesmo nome"}
               </li>
             ))}
           </ul>

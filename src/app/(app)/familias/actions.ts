@@ -31,7 +31,7 @@ const CPF_TAKEN = "Este CPF já está cadastrado em outra ficha.";
 
 export type RegistrationState =
   | (NonNullable<FormState> & {
-      duplicates?: { fullName: string; birthDate: string | null; familyId: string; familyCode: number }[];
+      duplicates?: { fullName: string; birthDate: string | null; familyId: string; familyCode: number; sameRg: boolean }[];
       existingFamilyId?: string;
     })
   | undefined;
@@ -59,10 +59,11 @@ export async function registerFamily(
   }
 
   // No rápido, os campos escondidos da ficha completa podem ter vindo preenchidos: ficam de fora.
-  const { fullName, cpf, birthDate, gender } = input.responsible;
-  const responsible = complete ? input.responsible : { fullName, cpf, birthDate, gender };
-  const members = input.members.map(({ cpf, shirtSize, pantsSize, shoeSize, ...basics }) =>
-    complete ? { ...basics, cpf, shirtSize, pantsSize, shoeSize } : basics,
+  // Responsável: CPF e RG nos dois modos. Membros: documentos e tamanhos só no completo.
+  const { fullName, cpf, rg, birthDate, gender } = input.responsible;
+  const responsible = complete ? input.responsible : { fullName, cpf, rg, birthDate, gender };
+  const members = input.members.map(({ cpf, rg, shirtSize, pantsSize, shoeSize, ...basics }) =>
+    complete ? { ...basics, cpf, rg, shirtSize, pantsSize, shoeSize } : basics,
   );
   const extra = complete
     ? {
@@ -105,6 +106,7 @@ export async function registerFamily(
         const duplicates = await findPossibleDuplicates(
           [input.responsible.fullName, ...members.map((m) => m.fullName)],
           tx,
+          [responsible.rg, ...members.map((m) => ("rg" in m ? m.rg : null))].filter((v): v is string => !!v),
         );
         // Sem inserir nada: a transação termina e solta a trava.
         if (duplicates.length > 0) return { duplicates };
@@ -162,7 +164,7 @@ export async function registerFamily(
   if ("duplicates" in result) {
     return {
       duplicates: result.duplicates,
-      message: "Já existe alguém com esse nome. Confira se não é a mesma família antes de cadastrar.",
+      message: "Já existe alguém com esse nome ou RG. Confira se não é a mesma família antes de cadastrar.",
     };
   }
   const { familyId } = result;
@@ -250,16 +252,19 @@ export async function savePerson(
       if (personId) {
         const current = await tx.query.people.findFirst({
           where: and(eq(people.id, personId), eq(people.familyId, familyId)),
-          columns: { isResponsible: true, cpf: true },
+          columns: { isResponsible: true, cpf: true, rg: true },
         });
         if (!current) throw new Error("Pessoa não encontrada nesta família.");
         // Fora do Cadastro o CPF gravado nem é mostrado: o que vier no formulário é ignorado.
         const keepCpf = current.cpf && !hasArea(user, "CADASTRO");
+        // Mesmo para o RG: fora do Cadastro ele aparece mascarado e não pode ser trocado.
+        const keepRg = current.rg && !hasArea(user, "CADASTRO");
         await tx
           .update(people)
           .set({
             ...values,
             cpf: keepCpf ? current.cpf : values.cpf,
+            rg: keepRg ? current.rg : values.rg,
             relationship: current.isResponsible ? "RESPONSAVEL" : values.relationship,
           })
           .where(eq(people.id, personId));
@@ -439,7 +444,7 @@ export async function anonymizeFamily(familyId: string, _state: FormState, formD
       .where(eq(families.id, familyId));
     await tx
       .update(people)
-      .set({ fullName: REMOVED_NAME, searchName: "", cpf: null, birthDate: null, notes: null, shirtSize: null, pantsSize: null, shoeSize: null })
+      .set({ fullName: REMOVED_NAME, searchName: "", cpf: null, rg: null, birthDate: null, notes: null, shirtSize: null, pantsSize: null, shoeSize: null })
       .where(eq(people.familyId, familyId));
     // Visitas e ligações são só texto sobre a família: saem inteiras.
     await tx.delete(followUps).where(eq(followUps.familyId, familyId));

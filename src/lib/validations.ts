@@ -23,7 +23,7 @@ import {
   RELATIONSHIPS,
   SIZE_TYPES,
 } from "./constants";
-import { isValidCpf, onlyDigits, todayIso } from "./text";
+import { isValidCpf, normalizeRg, onlyDigits, todayIso } from "./text";
 
 // Mensagens padrão do Zod em português.
 z.config(z.locales.ptBR());
@@ -71,6 +71,14 @@ const cpf = z
   .nullish()
   .transform((v) => (v ? onlyDigits(v) : null))
   .refine((v) => !v || isValidCpf(v), "CPF inválido");
+
+// RG opcional: aceita pontos, traço, o X do fim e a sigla do estado na frente (MG-12.345.678); guarda normalizado.
+const rg = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((v) => (v ? normalizeRg(v) : null))
+  .refine((v) => !v || /^([A-Z]{2})?[0-9][0-9A-Z]{3,13}$/.test(v), "RG inválido");
 
 const phone = z
   .string()
@@ -122,6 +130,7 @@ export const loginSchema = z.object({
 export const personSchema = z.object({
   fullName,
   cpf,
+  rg,
   birthDate: optionalDate,
   gender: optionalEnum(GENDERS),
   relationship: z.enum(RELATIONSHIPS).default("OUTRO"),
@@ -148,14 +157,14 @@ export const newPersonSchema = personSchema.extend(requiredPersonFields);
 
 // Pessoa no cadastro. CPF de membro e tamanhos só valem no modo completo (a action descarta no rápido).
 export const registrationMemberSchema = personSchema
-  .pick({ fullName: true, cpf: true, relationship: true, ...sizes })
+  .pick({ fullName: true, cpf: true, rg: true, relationship: true, ...sizes })
   .extend(requiredPersonFields);
 
 // Um schema para os dois modos: os campos da ficha completa são todos opcionais.
 export const registrationSchema = z.object({
   mode: z.enum(REGISTRATION_MODES).default("RAPIDO"),
   // Responsável: nome, nascimento, gênero e bairro obrigatórios; CPF e telefone opcionais.
-  responsible: personSchema.pick({ fullName: true, cpf: true, ...sizes }).extend(requiredPersonFields),
+  responsible: personSchema.pick({ fullName: true, cpf: true, rg: true, ...sizes }).extend(requiredPersonFields),
   phone,
   neighborhood: requiredText("o bairro", 80),
   street: optionalText(120),

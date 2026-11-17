@@ -11,6 +11,7 @@ type Person = {
   id: string;
   fullName: string;
   cpf: string | null;
+  rg: string | null;
   birthDate: string | null;
   gender: keyof typeof GENDER_LABELS | null;
   relationship: keyof typeof RELATIONSHIP_LABELS;
@@ -25,8 +26,18 @@ const memberRelationships = Object.fromEntries(
   Object.entries(RELATIONSHIP_LABELS).filter(([k]) => k !== "RESPONSAVEL"),
 );
 
-// `lockedCpf`: CPF mascarado de quem não é do Cadastro (só leitura; o servidor também ignora o campo).
-export function PersonForm({ familyId, person, lockedCpf }: { familyId: string; person?: Person; lockedCpf?: string }) {
+// `lockedCpf`/`lockedRg`: documento mascarado de quem não é do Cadastro (só leitura; o servidor também ignora o campo).
+export function PersonForm({
+  familyId,
+  person,
+  lockedCpf,
+  lockedRg,
+}: {
+  familyId: string;
+  person?: Person;
+  lockedCpf?: string;
+  lockedRg?: string;
+}) {
   const [state, action, pending] = useActionState(
     savePerson.bind(null, familyId, person?.id ?? null),
     undefined,
@@ -47,6 +58,15 @@ export function PersonForm({ familyId, person, lockedCpf }: { familyId: string; 
           ) : (
             <Field label="CPF" htmlFor="cpf" errors={e.cpf}>
               <Input id="cpf" name="cpf" inputMode="numeric" defaultValue={formatCpf(person?.cpf)} />
+            </Field>
+          )}
+          {lockedRg ? (
+            <Field label="RG" htmlFor="rg" hint="Só o Cadastro vê o RG completo e pode alterá-lo.">
+              <Input id="rg" value={lockedRg} disabled readOnly />
+            </Field>
+          ) : (
+            <Field label="RG" htmlFor="rg" hint="Opcional" errors={e.rg}>
+              <Input id="rg" name="rg" autoCapitalize="characters" autoComplete="off" defaultValue={person?.rg ?? ""} />
             </Field>
           )}
           <Field label="Data de nascimento" htmlFor="birthDate" errors={e.birthDate}>

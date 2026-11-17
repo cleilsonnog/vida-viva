@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Loading, PageHeader } from "@/components/ui";
 import { canEditPeople, hasArea, requireUser } from "@/lib/auth";
 import { getPerson } from "@/lib/data/families";
-import { isUuid, maskCpf } from "@/lib/text";
+import { isUuid, maskCpf, maskRg } from "@/lib/text";
 import { PersonForm } from "../person-form";
 
 export const metadata: Metadata = { title: "Editar pessoa" };
@@ -29,9 +29,16 @@ async function EditPerson({ params }: { params: Props["params"] }) {
   if (!canEditPeople(user)) redirect("/sem-acesso");
   const person = await getPerson(id, personId);
   if (!person) notFound();
-  // Fora do Cadastro, o CPF já gravado aparece mascarado e não pode ser trocado.
-  if (!hasArea(user, "CADASTRO") && person.cpf) {
-    return <PersonForm familyId={id} person={{ ...person, cpf: null }} lockedCpf={maskCpf(person.cpf)} />;
+  // Fora do Cadastro, CPF e RG já gravados aparecem mascarados e não podem ser trocados (nem chegam inteiros ao navegador).
+  if (!hasArea(user, "CADASTRO")) {
+    return (
+      <PersonForm
+        familyId={id}
+        person={{ ...person, cpf: null, rg: null }}
+        lockedCpf={person.cpf ? maskCpf(person.cpf) : undefined}
+        lockedRg={person.rg ? maskRg(person.rg) : undefined}
+      />
+    );
   }
   return <PersonForm familyId={id} person={person} />;
 }

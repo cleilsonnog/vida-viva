@@ -189,6 +189,8 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                       age !== null && `${age} ${age === 1 ? "ano" : "anos"}`,
                       p.gender && GENDER_LABELS[p.gender],
                       p.cpf && `CPF ${seeCpf ? formatCpf(p.cpf) : p.cpf}`,
+                      // RG fora do Cadastro já chega mascarado do getFamily.
+                      p.rg && `RG ${p.rg}`,
                       ...sizes,
                     ]
                       .filter(Boolean)

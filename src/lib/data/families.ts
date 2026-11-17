@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, like, or, sql } from "drizzl
 import { db, type Tx } from "@/db";
 import { attendances, distributions, families, followUps, people, services } from "@/db/schema";
 import { canSeeFullHistory, canSeeSocial, hasArea, type CurrentUser } from "../auth";
-import { isUuid, maskCpf, normalizeName, onlyDigits } from "../text";
+import { isUuid, maskCpf, maskRg, normalizeName, normalizeRg, onlyDigits } from "../text";
 
 export type FamilySummary = {
   id: string;
@@ -18,7 +18,7 @@ export type FamilySummary = {
 
 const NEEDS_CHECK = sql<boolean>`coalesce(bool_or(${people.notes} like '%CONFERIR:%'), false)`;
 
-// Filtro da busca: nome (sem acento), CPF, telefone ou número da ficha.
+// Filtro da busca: nome (sem acento), CPF, RG, telefone ou número da ficha.
 function searchFilter(q: string) {
   const digits = onlyDigits(q);
   const name = normalizeName(q);
@@ -26,13 +26,17 @@ function searchFilter(q: string) {
     return or(
       digits.length <= 6 ? eq(families.code, Number(digits)) : undefined,
       digits.length >= 4 ? ilike(people.cpf, `%${digits}%`) : undefined,
+      digits.length >= 5 ? ilike(people.rg, `%${digits}%`) : undefined,
       digits.length >= 4 ? ilike(families.phone, `%${digits}%`) : undefined,
     );
   }
+  // RG com X no fim (12.345.678-X, comum em SP) ou com a sigla do estado na frente (MG-12.345.678).
+  const rg = normalizeRg(q);
+  if (/^\d{4,}X$/.test(rg) || /^[A-Z]{2}\d{4,}[0-9X]?$/.test(rg)) return ilike(people.rg, `%${rg}%`);
   return name ? ilike(people.searchName, `%${name}%`) : undefined;
 }
 
-// Busca por nome (sem acento), CPF, telefone ou número da ficha.
+// Busca por nome (sem acento), CPF, RG, telefone ou número da ficha.
 export async function searchFamilies(q: string): Promise<FamilySummary[]> {
   const filter = searchFilter(q);
 
@@ -111,11 +115,13 @@ export async function listEventFamilies(eventId: string, opts: { q: string; only
   return { rows, total: totals.n, present: all.present, toCheck: all.toCheck };
 }
 
-// Mesmo nome já cadastrado: provável duplicidade.
+// Mesmo nome ou mesmo RG já cadastrado: provável duplicidade. RG só avisa (não bloqueia): cada estado tem a
+// sua numeração, então o mesmo número pode ser de outra pessoa. O RG em si não volta na resposta.
 // Aceita a transação para o cadastro checar já com a trava pegada.
-export async function findPossibleDuplicates(fullNames: string[], conn: Tx | typeof db = db) {
+export async function findPossibleDuplicates(fullNames: string[], conn: Tx | typeof db = db, rgs: string[] = []) {
   const names = [...new Set(fullNames.map(normalizeName).filter(Boolean))];
-  if (names.length === 0) return [];
+  const docs = [...new Set(rgs.filter(Boolean))];
+  if (names.length === 0 && docs.length === 0) return [];
   return conn
     .select({
       personId: people.id,
@@ -123,10 +129,13 @@ export async function findPossibleDuplicates(fullNames: string[], conn: Tx | typ
       birthDate: people.birthDate,
       familyId: people.familyId,
       familyCode: families.code,
+      sameRg: docs.length ? sql<boolean>`${inArray(people.rg, docs)}` : sql<boolean>`false`,
     })
     .from(people)
     .innerJoin(families, eq(families.id, people.familyId))
-    .where(inArray(people.searchName, names))
+    .where(
+      or(names.length ? inArray(people.searchName, names) : undefined, docs.length ? inArray(people.rg, docs) : undefined),
+    )
     .limit(10);
 }
 
@@ -158,7 +167,7 @@ export async function getFamily(id: string, user: CurrentUser) {
   const masked = seeCpf
     ? found
     : // Mascarado aqui, no servidor: o CPF inteiro nem chega ao navegador.
-      { ...found, people: found.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null })) };
+      { ...found, people: found.people.map((p) => ({ ...p, cpf: p.cpf ? maskCpf(p.cpf) : null, rg: p.rg ? maskRg(p.rg) : null })) };
   // Rua, número e referência: só quem vê o histórico completo (bairro e cidade continuam).
   const family = canSeeFullHistory(user) ? masked : { ...masked, street: null, number: null, reference: null };
 

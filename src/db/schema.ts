@@ -217,6 +217,9 @@ export const people = pgTable(
     // Nome sem acento e minúsculo, usado na busca.
     searchName: text("search_name").notNull(),
     cpf: text("cpf").unique(),
+    // RG (opcional; nov/2026): só letras e números, maiúsculo. Não é único: o mesmo número pode existir em
+    // estados diferentes. Mesmo cuidado do CPF: inteiro só o Cadastro vê.
+    rg: text("rg"),
     birthDate: date("birth_date"),
     gender: genderEnum("gender"),
     relationship: relationshipEnum("relationship").notNull().default("OUTRO"),
@@ -231,6 +234,7 @@ export const people = pgTable(
   (t) => [
     index("people_family_idx").on(t.familyId),
     index("people_search_name_idx").on(t.searchName),
+    index("people_rg_idx").on(t.rg),
     // No máximo um responsável por família.
     uniqueIndex("people_one_responsible_idx").on(t.familyId).where(sql`${t.isResponsible}`),
   ],

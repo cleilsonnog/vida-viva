@@ -50,6 +50,17 @@ export function maskCpf(value: string | null | undefined): string {
   return `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`;
 }
 
+// RG: cada estado tem um formato (dígitos, às vezes com X no fim). Guarda só letras e números, maiúsculo.
+export function normalizeRg(value: string | null | undefined): string {
+  return (value ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+}
+
+// RG para quem não é do Cadastro (LGPD): só os 3 últimos caracteres.
+export function maskRg(value: string | null | undefined): string {
+  const rg = normalizeRg(value);
+  return rg.length >= 5 ? `***${rg.slice(-3)}` : "";
+}
+
 export function formatPhone(value: string | null | undefined): string {
   const phone = onlyDigits(value ?? "");
   if (phone.length === 11) return phone.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
