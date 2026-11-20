@@ -7,11 +7,14 @@ import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import {
   AREA_LABELS,
+  compareSizes,
   describeVariant,
   isBoothArea,
   parseStockArea,
   STOCK_AREAS,
+  STOCK_AUDIENCES,
   stockAreaSlug,
+  stockAudienceOf,
   type StockArea,
 } from "@/lib/constants";
 import { countPendingDonations, getLowStock, getStockBalance, listRecentDonations } from "@/lib/data/stock";
@@ -41,7 +44,18 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
   const lowByName = new Map(low.map((l) => [l.name, l]));
 
   const total = balance.reduce((s, l) => s + l.balance, 0);
-  const byCategory = Map.groupBy(balance, (l) => l.categoryName);
+  // Uma aba por público (as mesmas da ficha); só aparecem as que têm peças.
+  const byAudience = Map.groupBy(balance, (l) => stockAudienceOf(l));
+  const audiences = STOCK_AUDIENCES.filter((a) => byAudience.has(a.key));
+  const audience = audiences.find((a) => a.key === query.publico) ?? audiences[0];
+  const shown = audience ? (byAudience.get(audience.key) ?? []) : [];
+  // O banco já ordena por categoria e gênero; dentro disso, tamanho na ordem natural (6, 8, 10 e não 10, 6, 8).
+  const byCategory = Map.groupBy(
+    shown.toSorted((a, b) => a.categoryName.localeCompare(b.categoryName) || a.gender.localeCompare(b.gender) || compareSizes(a.size, b.size)),
+    (l) => l.categoryName,
+  );
+  // Com uma aba só (Cestas, por exemplo), as abas não ajudam: a variante mostra tudo.
+  const hide = audiences.length > 1 && audience ? audience.hide : {};
 
   return (
     <div className="space-y-6">
@@ -112,7 +126,9 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
 
       {low.length > 0 && (
         <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
-          <p className="font-medium">Acabando — abaixo do estoque mínimo</p>
+          <p className="font-medium">
+            Acabando — abaixo do estoque mínimo{audiences.length > 1 && " (somando todos os públicos)"}
+          </p>
           <p className="text-sm">
             {low.map((l) => `${l.name}: ${l.balance} de ${l.minStock}`).join(" · ")}
           </p>
@@ -124,11 +140,37 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
           <p className="text-stone-600">Nada em estoque ainda. Comece registrando uma doação.</p>
         </Card>
       )}
+      {audiences.length > 1 && (
+        // Quebra em linhas em vez de rolar de lado: no celular a aba escolhida ficava fora da tela.
+        <nav aria-label="Público" className="flex flex-wrap gap-2">
+          {audiences.map((a) => {
+            const sum = byAudience.get(a.key)!.reduce((s, l) => s + l.balance, 0);
+            const active = a.key === audience?.key;
+            return (
+              <Link
+                key={a.key}
+                href={`/estoque/${slug}?publico=${a.key}`}
+                scroll={false}
+                aria-current={active ? "page" : undefined}
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-medium ${
+                  active
+                    ? "bg-brand-700 text-white"
+                    : "bg-white text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"
+                }`}
+              >
+                {a.label}
+                <span className={`tabular-nums ${active ? "text-brand-100" : "text-stone-500"}`}>{sum}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       {[...byCategory].map(([name, lines]) => (
         <Card key={name} className="p-0 sm:p-0">
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
+            {/* O mínimo é da categoria inteira: com abas, o selo ficaria no público errado (fica só o aviso acima). */}
             <h2 className="font-medium">
-              {name} {lowByName.has(name) && <Badge tone="amber">Acabando</Badge>}
+              {name} {audiences.length <= 1 && lowByName.has(name) && <Badge tone="amber">Acabando</Badge>}
             </h2>
             <span className="text-sm text-stone-600">{lines.reduce((s, l) => s + l.balance, 0)}</span>
           </div>
@@ -139,7 +181,7 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
                   href={`/estoque/${slug}/itens/${l.itemId}`}
                   className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-stone-50"
                 >
-                  <span className="text-stone-700">{describeVariant(l)}</span>
+                  <span className="text-stone-700">{describeVariant(l, hide)}</span>
                   <span className={`font-medium tabular-nums ${l.balance < 0 ? "text-red-700" : ""}`}>
                     {l.balance}
                   </span>

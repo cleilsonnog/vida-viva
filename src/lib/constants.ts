@@ -224,12 +224,13 @@ export function sizeReference(v: Variant): string | undefined {
 }
 
 // "Feminino · Adulto · Tam. M · Manequim 40-42", "Bebê · Tam. RN · 0 a 3 meses"; sem detalhes, "Único".
-export function describeVariant(v: Variant): string {
+// `hide` tira o que a aba do público já diz (na aba "Feminino adulto", basta "Tam. M · Manequim 40-42").
+export function describeVariant(v: Variant, hide: { gender?: boolean; ageGroup?: boolean } = {}): string {
   const reference = v.size && sizeReference(v);
   return (
     [
-      v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
-      v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
+      !hide.gender && v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
+      !hide.ageGroup && v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
       v.size && `Tam. ${v.size}`,
       // "36-38" é manequim; "12 anos" e "0 a 3 meses" já se explicam.
       reference && (/[a-z]/i.test(reference) ? reference : `Manequim ${reference}`),
@@ -237,6 +238,50 @@ export function describeVariant(v: Variant): string {
       .filter(Boolean)
       .join(" · ") || "Único"
   );
+}
+
+// Ordem natural dos tamanhos: meses do bebê, números (idade, manequim, calçado), letras. O resto, alfabético.
+const SIZE_ORDER = ["RN", "4-8M", "9-12M", "12-18M"];
+const LETTER_ORDER = ["PP", "P", "M", "G", "GG", "XG", "G1", "G2", "G3", "PLUS SIZE"];
+function sizeRank(size: string): [number, number, string] {
+  if (SIZE_ORDER.includes(size)) return [0, SIZE_ORDER.indexOf(size), ""];
+  if (/^\d+$/.test(size)) return [1, Number(size), ""];
+  if (LETTER_ORDER.includes(size)) return [2, LETTER_ORDER.indexOf(size), ""];
+  return [3, 0, size];
+}
+export function compareSizes(a: string, b: string): number {
+  const [ra, rb] = [sizeRank(a), sizeRank(b)];
+  return ra[0] - rb[0] || ra[1] - rb[1] || ra[2].localeCompare(rb[2]);
+}
+
+// Abas do estoque por público, na ordem das abas da ficha de estoque. O total de uma categoria só faz
+// sentido dentro do público ("Agasalho 53" somando bebê e adulto confundia). `hide` = o que a aba já diz.
+export const STOCK_AUDIENCES = [
+  { key: "feminino-adulto", label: "Feminino adulto", hide: { gender: true, ageGroup: true } },
+  { key: "masculino-adulto", label: "Masculino adulto", hide: { gender: true, ageGroup: true } },
+  { key: "adolescente", label: "Adolescente", hide: { ageGroup: true } },
+  { key: "infanto-juvenil", label: "Infanto juvenil", hide: { ageGroup: true } },
+  { key: "infantil", label: "Infantil", hide: { ageGroup: true } },
+  { key: "bebe", label: "Bebê", hide: { ageGroup: true } },
+  { key: "outros", label: "Outros", hide: {} }, // unissex adulto e "todas as idades" (cama, acessórios...)
+] as const;
+export type StockAudience = (typeof STOCK_AUDIENCES)[number]["key"];
+
+export function stockAudienceOf(v: Pick<Variant, "gender" | "ageGroup">): StockAudience {
+  switch (v.ageGroup) {
+    case "ADULTO":
+      return v.gender === "FEMININO" ? "feminino-adulto" : v.gender === "MASCULINO" ? "masculino-adulto" : "outros";
+    case "JUVENIL":
+      return "adolescente";
+    case "INFANTO_JUVENIL":
+      return "infanto-juvenil";
+    case "INFANTIL":
+      return "infantil";
+    case "BEBE":
+      return "bebe";
+    default:
+      return "outros";
+  }
 }
 
 // Cor de cada área (tokens em globals.css): a mesma nos cartões e nos gráficos.
