@@ -128,6 +128,15 @@ export function sheetAudience(name: string): {
   return { gender, ageGroup };
 }
 
+// "8 anos" = 8 (infantil e infanto juvenil vão por idade); bebê por meses: "4 a 8 meses" = "4-8M",
+// e "0 a 3 meses" = RN.
+export function normalizeSize(text: string): string {
+  const size = normalizeName(text).toUpperCase()
+    .replace(/^(\d+) ?ANOS?$/, "$1")
+    .replace(/^(\d+) ?(?:A|-|ATE) ?(\d+) ?(?:MESES|MES|M)$/, "$1-$2M");
+  return size === "0-3M" ? "RN" : size;
+}
+
 // "BLUSAS" → "blusa", "MACACÕES" → "macacao": a ficha usa o plural; o catálogo, o singular.
 function singular(word: string): string {
   if (word.endsWith("oes") || word.endsWith("aes")) return `${word.slice(0, -3)}ao`;
@@ -323,8 +332,7 @@ function parseSheet(
       );
     }
 
-    // "8 anos" = tamanho 8 (infantil e infanto juvenil vão por idade).
-    let size = get(r, "Tamanho").toUpperCase().replace(/\s+/g, " ").replace(/^(\d+) ?ANOS?$/, "$1");
+    let size = normalizeSize(get(r, "Tamanho"));
     if (size.length > 10) problems.push("tamanho muito longo");
     if (category?.sizeType === "NENHUM") size = "";
     else if (category && !size) problems.push("informe o tamanho");

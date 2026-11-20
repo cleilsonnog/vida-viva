@@ -20,7 +20,7 @@ export const STOCK_SHEET_TABS: Tab[] = [
   { name: "Adolescente", categories: WOMEN, sizes: ["PP", "P", "M", "G"] },
   { name: "Infanto juvenil", categories: WOMEN, sizes: ["8", "9", "10", "11"] },
   { name: "Infantil", categories: WOMEN, sizes: ["2", "3", "4", "5", "6", "7"] },
-  { name: "Bebê", categories: WOMEN, sizes: ["RN", "P", "M", "G"] },
+  { name: "Bebê", categories: WOMEN, sizes: ["RN", "4-8M", "9-12M", "12-18M"] },
 ];
 
 const HEADER = ["Categoria", "Tamanho", "Manequim Referência", "Estoque Atual (antes da entrada)", "Entrada", "Saída", "Saldo Final"];

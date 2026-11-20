@@ -159,7 +159,7 @@ export const SIZE_TYPE_LABELS: Record<SizeType, string> = {
 // Sugestões de tamanho. O campo aceita outro valor, gravado em maiúsculas.
 export const SIZE_SUGGESTIONS: Record<SizeType, string[]> = {
   ROUPA: ["PP", "P", "M", "G", "GG", "XG", "PLUS SIZE", "G1", "G2", "G3", "2", "4", "6", "8", "10", "12", "14", "16", "36", "38", "40", "42", "44", "46", "48"],
-  ROUPA_INFANTIL: ["RN", "0-3M", "3-6M", "6-9M", "9-12M", "1", "2", "3"],
+  ROUPA_INFANTIL: ["RN", "4-8M", "9-12M", "12-18M", "1", "2", "3"],
   CALCADO: Array.from({ length: 32 }, (_, i) => String(15 + i)),
   NENHUM: [],
 };
@@ -208,7 +208,8 @@ export const SIZE_REFERENCES: Partial<Record<`${Variant["gender"]}|${Variant["ag
   "UNISSEX|JUVENIL": { PP: "12 anos", P: "14 anos", M: "16 anos", G: "17 anos" },
   "UNISSEX|INFANTO_JUVENIL": ages(8, 11),
   "UNISSEX|INFANTIL": ages(2, 7),
-  "UNISSEX|BEBE": { RN: "0 a 3 meses", P: "4 a 8 meses", M: "9 a 12 meses", G: "12 a 18 meses" },
+  // Bebê: o tamanho é a faixa de meses (a equipe não usa P/M/G).
+  "UNISSEX|BEBE": { RN: "0 a 3 meses", "4-8M": "4 a 8 meses", "9-12M": "9 a 12 meses", "12-18M": "12 a 18 meses" },
 };
 
 // Infantil e infanto juvenil: o tamanho é a própria idade ("8" = 8 anos).
