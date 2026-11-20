@@ -192,17 +192,31 @@ export function isBoothArea(area: StockArea): area is BoothArea {
   return (BOOTH_AREAS as readonly string[]).includes(area);
 }
 
-// "Feminino · Adulto · Tam. M"; sem detalhes, "Único".
-export function describeVariant(v: {
+type Variant = {
   gender: keyof typeof ITEM_GENDER_LABELS;
   ageGroup: keyof typeof AGE_GROUP_LABELS;
   size: string;
-}): string {
+};
+
+// Manequim de referência de cada tamanho, por público (ficha de estoque da equipe, nov/2026).
+// Aparece junto do tamanho em todas as telas e vai para a ficha em branco. Público sem tabela: só o tamanho.
+export const SIZE_REFERENCES: Partial<Record<`${Variant["gender"]}|${Variant["ageGroup"]}`, Record<string, string>>> = {
+  "FEMININO|ADULTO": { P: "36-38", M: "40-42", G: "44-46", GG: "48-50", "PLUS SIZE": "52+" },
+};
+
+export function sizeReference(v: Variant): string | undefined {
+  return SIZE_REFERENCES[`${v.gender}|${v.ageGroup}`]?.[v.size];
+}
+
+// "Feminino · Adulto · Tam. M · Manequim 40-42"; sem detalhes, "Único".
+export function describeVariant(v: Variant): string {
+  const reference = v.size && sizeReference(v);
   return (
     [
       v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
       v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
       v.size && `Tam. ${v.size}`,
+      reference && `Manequim ${reference}`,
     ]
       .filter(Boolean)
       .join(" · ") || "Único"

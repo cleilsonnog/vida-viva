@@ -1,35 +1,26 @@
 import "server-only";
 import writeXlsxFile, { type Cell, type Row, type Sheet } from "write-excel-file/node";
+import { sizeReference } from "./constants";
+import { sheetAudience } from "./stock-import";
 
 // Modelo oficial do estoque de roupas (nov/2026): a "Ficha de controle de estoque" da equipe,
 // uma aba por público e um bloco por tamanho. A importação (stock-import.ts) lê este mesmo formato:
 // o nome da aba define gênero e faixa etária; a quantidade = Estoque atual + Entrada − Saída.
 
-type Block = { size: string; reference?: string };
-type Tab = { name: string; categories: string[]; blocks: Block[] };
+// O manequim de referência vem de SIZE_REFERENCES (constants.ts), pelo público da aba.
+type Tab = { name: string; categories: string[]; sizes: string[] };
 
 const WOMEN = ["BLUSAS", "CALÇAS", "BERMUDAS", "SAIAS", "VESTIDOS", "MACACÕES", "MACAQUINHO", "CASACOS", "SHORTS"];
 const MEN = ["CAMISETAS", "CAMISAS", "CALÇAS", "BERMUDAS", "SHORTS", "CASACOS"];
-const LETTERS = ["P", "M", "G", "GG"].map((size) => ({ size }));
 
 // Categorias e tamanhos de cada aba; a ficha de Feminino adulto veio da equipe, as outras seguem o mesmo jeito.
 export const STOCK_SHEET_TABS: Tab[] = [
-  {
-    name: "Feminino adulto",
-    categories: WOMEN,
-    blocks: [
-      { size: "P", reference: "36-38" },
-      { size: "M", reference: "40-42" },
-      { size: "G", reference: "44-46" },
-      { size: "GG", reference: "48-50" },
-      { size: "PLUS SIZE", reference: "52+" },
-    ],
-  },
-  { name: "Masculino adulto", categories: MEN, blocks: [...LETTERS, { size: "PLUS SIZE" }] },
-  { name: "Adolescente", categories: WOMEN, blocks: [{ size: "PP" }, ...LETTERS] },
-  { name: "Infanto juvenil", categories: WOMEN, blocks: ["10", "12", "14", "16"].map((size) => ({ size })) },
-  { name: "Infantil", categories: WOMEN, blocks: ["2", "4", "6", "8"].map((size) => ({ size })) },
-  { name: "Bebê", categories: WOMEN, blocks: ["RN", "P", "M", "G"].map((size) => ({ size })) },
+  { name: "Feminino adulto", categories: WOMEN, sizes: ["P", "M", "G", "GG", "PLUS SIZE"] },
+  { name: "Masculino adulto", categories: MEN, sizes: ["P", "M", "G", "GG", "PLUS SIZE"] },
+  { name: "Adolescente", categories: WOMEN, sizes: ["PP", "P", "M", "G", "GG"] },
+  { name: "Infanto juvenil", categories: WOMEN, sizes: ["10", "12", "14", "16"] },
+  { name: "Infantil", categories: WOMEN, sizes: ["2", "4", "6", "8"] },
+  { name: "Bebê", categories: WOMEN, sizes: ["RN", "P", "M", "G"] },
 ];
 
 const HEADER = ["Categoria", "Tamanho", "Manequim Referência", "Estoque Atual (antes da entrada)", "Entrada", "Saída", "Saldo Final"];
@@ -39,6 +30,7 @@ const text = (value: string, style: object = {}): Cell => ({ value, type: String
 const formula = (value: string, style: object = {}): Cell => ({ value, type: "Formula", ...border, ...style });
 
 function tabSheet(tab: Tab): Sheet<Buffer> {
+  const audience = sheetAudience(tab.name);
   const data: Row[] = [
     [
       text(`VIDA VIVA — FICHA DE CONTROLE DE ESTOQUE · ${tab.name.toUpperCase()}`, {
@@ -61,15 +53,16 @@ function tabSheet(tab: Tab): Sheet<Buffer> {
     [],
   ];
 
-  for (const block of tab.blocks) {
+  for (const size of tab.sizes) {
+    const reference = sizeReference({ ...audience, size }) ?? "";
     data.push(HEADER.map((h) => text(h, { fontWeight: "bold", backgroundColor: "#E8F5E9", wrap: true, align: "center" })));
     const first = data.length + 1; // linhas do Excel começam em 1
     for (const category of tab.categories) {
       const n = data.length + 1;
       data.push([
         text(category),
-        text(block.size, { align: "center" }),
-        text(block.reference ?? "", { align: "center" }),
+        text(size, { align: "center" }),
+        text(reference, { align: "center" }),
         null,
         null,
         null,
