@@ -127,6 +127,13 @@
       "when": 1794953599070,
       "tag": "0017_rg",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795200340317,
+      "tag": "0018_estoque_ficha",
+      "breakpoints": true
     }
   ]
 }

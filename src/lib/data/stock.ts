@@ -14,7 +14,7 @@ import {
   stockMovements,
   users,
 } from "@/db/schema";
-import type { Area, StockArea } from "../constants";
+import type { AGE_GROUPS, Area, StockArea } from "../constants";
 
 export async function listCategories(area: StockArea, opts: { includeInactive?: boolean } = {}) {
   return db
@@ -35,7 +35,7 @@ export type StockLine = {
   categoryId: string;
   categoryName: string;
   gender: "FEMININO" | "MASCULINO" | "UNISSEX";
-  ageGroup: "BEBE" | "INFANTIL" | "JUVENIL" | "ADULTO" | "TODAS";
+  ageGroup: (typeof AGE_GROUPS)[number];
   size: string;
   balance: number;
 };

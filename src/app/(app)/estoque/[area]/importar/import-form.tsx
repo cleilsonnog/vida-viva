@@ -22,6 +22,9 @@ export function ImportForm({
   const errors = state?.errors ?? {};
   const p = state?.preview;
   const total = p?.lines.reduce((s, l) => s + l.quantity, 0) ?? 0;
+  // Com várias abas (uma por público), a prévia mostra de qual aba veio cada linha.
+  const tabs = new Set(p?.lines.map((l) => l.sheet)).size > 1;
+  const where = (e: { sheet: string; row: number }) => (e.sheet ? `${e.sheet}, linha ${e.row}` : `Linha ${e.row}`);
 
   return (
     <>
@@ -65,8 +68,8 @@ export function ImportForm({
               </p>
               <ul className="max-h-64 list-disc space-y-0.5 overflow-y-auto pl-5">
                 {p.errors.map((e) => (
-                  <li key={e.row}>
-                    Linha {e.row}: {e.message}
+                  <li key={`${e.sheet}|${e.row}`}>
+                    {where(e)}: {e.message}
                   </li>
                 ))}
               </ul>
@@ -78,6 +81,7 @@ export function ImportForm({
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50 text-left text-stone-600">
                   <tr>
+                    {tabs && <th className="px-3 py-2 font-medium">Aba</th>}
                     <th className="px-3 py-2 font-medium">Linha</th>
                     <th className="px-3 py-2 font-medium">Categoria</th>
                     <th className="px-3 py-2 font-medium">Variante</th>
@@ -86,7 +90,8 @@ export function ImportForm({
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {p.lines.map((l) => (
-                    <tr key={l.row}>
+                    <tr key={`${l.sheet}|${l.row}`}>
+                      {tabs && <td className="px-3 py-1.5 text-stone-500">{l.sheet}</td>}
                       <td className="px-3 py-1.5 text-stone-500">{l.row}</td>
                       <td className="px-3 py-1.5">{l.categoryName}</td>
                       <td className="px-3 py-1.5 text-stone-700">{describeVariant(l)}</td>

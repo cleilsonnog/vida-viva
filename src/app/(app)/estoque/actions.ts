@@ -26,7 +26,7 @@ import { hit, LIMITS, waitMessage } from "@/lib/rate-limit";
 import { formToObject, isUniqueViolation } from "@/lib/forms";
 import {
   IMPORT_MAX_BYTES,
-  parseStockRows,
+  parseStockSheets,
   readSpreadsheet,
   type ImportError,
   type ImportLine,
@@ -676,13 +676,13 @@ export async function previewImport(
     return { errors: { receivedAt: ["Data inválida"] } };
   }
 
-  let rows;
+  let sheets;
   try {
-    rows = await readSpreadsheet(file);
+    sheets = await readSpreadsheet(file);
   } catch {
     return { errors: { file: ["Não consegui ler o arquivo. Salve de novo como .xlsx ou .csv."] } };
   }
-  const { lines, errors } = parseStockRows(rows, await listCategories(area));
+  const { lines, errors } = parseStockSheets(sheets, await listCategories(area));
   return { preview: { fileName: file.name, receivedAt, lines, errors } };
 }
 

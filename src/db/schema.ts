@@ -66,7 +66,8 @@ export const followUpTypeEnum = pgEnum("follow_up_type", [
 ]);
 
 export const itemGenderEnum = pgEnum("item_gender", ["FEMININO", "MASCULINO", "UNISSEX"]);
-export const ageGroupEnum = pgEnum("age_group", ["BEBE", "INFANTIL", "JUVENIL", "ADULTO", "TODAS"]);
+// JUVENIL aparece como "Adolescente"; INFANTO_JUVENIL veio com as abas da ficha de estoque (nov/2026).
+export const ageGroupEnum = pgEnum("age_group", ["BEBE", "INFANTIL", "INFANTO_JUVENIL", "JUVENIL", "ADULTO", "TODAS"]);
 export const sizeTypeEnum = pgEnum("size_type", ["ROUPA", "ROUPA_INFANTIL", "CALCADO", "NENHUM"]);
 export const movementTypeEnum = pgEnum("movement_type", [
   "ENTRADA_DOACAO",

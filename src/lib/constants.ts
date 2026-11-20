@@ -137,12 +137,13 @@ export const ITEM_GENDER_LABELS: Record<(typeof ITEM_GENDERS)[number], string> =
   MASCULINO: "Masculino",
 };
 
-export const AGE_GROUPS = ["TODAS", "BEBE", "INFANTIL", "JUVENIL", "ADULTO"] as const;
+export const AGE_GROUPS = ["TODAS", "BEBE", "INFANTIL", "INFANTO_JUVENIL", "JUVENIL", "ADULTO"] as const;
 export const AGE_GROUP_LABELS: Record<(typeof AGE_GROUPS)[number], string> = {
   TODAS: "Todas as idades",
   BEBE: "Bebê",
   INFANTIL: "Infantil",
-  JUVENIL: "Juvenil",
+  INFANTO_JUVENIL: "Infanto juvenil",
+  JUVENIL: "Adolescente",
   ADULTO: "Adulto",
 };
 
@@ -157,7 +158,7 @@ export const SIZE_TYPE_LABELS: Record<SizeType, string> = {
 
 // Sugestões de tamanho. O campo aceita outro valor, gravado em maiúsculas.
 export const SIZE_SUGGESTIONS: Record<SizeType, string[]> = {
-  ROUPA: ["PP", "P", "M", "G", "GG", "XG", "G1", "G2", "G3", "2", "4", "6", "8", "10", "12", "14", "16", "36", "38", "40", "42", "44", "46", "48"],
+  ROUPA: ["PP", "P", "M", "G", "GG", "XG", "PLUS SIZE", "G1", "G2", "G3", "2", "4", "6", "8", "10", "12", "14", "16", "36", "38", "40", "42", "44", "46", "48"],
   ROUPA_INFANTIL: ["RN", "0-3M", "3-6M", "6-9M", "9-12M", "1", "2", "3"],
   CALCADO: Array.from({ length: 32 }, (_, i) => String(15 + i)),
   NENHUM: [],

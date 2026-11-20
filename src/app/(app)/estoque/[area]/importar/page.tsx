@@ -40,17 +40,37 @@ async function Import({ params }: PageProps<"/estoque/[area]/importar">) {
       />
 
       <Card className="space-y-3 text-sm text-stone-700">
-        <p>
-          Uma linha por item, com as colunas <strong>{IMPORT_COLUMNS.join(", ")}</strong>. Só Categoria e
-          Quantidade são obrigatórias; gênero e faixa etária vazios contam como Unissex e Todas as idades.
-          Até {IMPORT_MAX_ROWS} linhas, em .xlsx ou .csv.
-        </p>
-        <p>
-          <a href={`/estoque/${slug}/importar/modelo`} className="font-medium text-brand-800 underline">
-            Baixar modelo (.csv)
-          </a>{" "}
-          — abre no Excel ou no Google Planilhas.
-        </p>
+        {area === "ROUPAS" ? (
+          <>
+            <p>
+              Use a <strong>ficha de controle de estoque</strong>: uma aba por público (Feminino adulto, Masculino
+              adulto, Adolescente, Infanto juvenil, Infantil, Bebê) — o nome da aba define gênero e faixa etária. Em
+              cada bloco de tamanho, entra no estoque <strong>Estoque atual + Entrada − Saída</strong>; linhas em
+              branco e TOTAL são ignoradas. Até {IMPORT_MAX_ROWS} linhas, em .xlsx.
+            </p>
+            <p>
+              <a href={`/estoque/${slug}/importar/modelo`} className="font-medium text-brand-800 underline">
+                Baixar a ficha em branco (.xlsx)
+              </a>{" "}
+              — abre no Excel ou no Google Planilhas. A planilha antiga (colunas {IMPORT_COLUMNS.join(", ")}) também
+              é aceita.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              Uma linha por item, com as colunas <strong>{IMPORT_COLUMNS.join(", ")}</strong>. Só Categoria e
+              Quantidade são obrigatórias; gênero e faixa etária vazios contam como Unissex e Todas as idades.
+              Até {IMPORT_MAX_ROWS} linhas, em .xlsx ou .csv.
+            </p>
+            <p>
+              <a href={`/estoque/${slug}/importar/modelo`} className="font-medium text-brand-800 underline">
+                Baixar modelo (.csv)
+              </a>{" "}
+              — abre no Excel ou no Google Planilhas.
+            </p>
+          </>
+        )}
         <details>
           <summary className="cursor-pointer font-medium">Categorias desta área</summary>
           <ul className="mt-2 list-disc space-y-0.5 pl-5">
