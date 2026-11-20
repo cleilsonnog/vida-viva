@@ -202,13 +202,24 @@ type Variant = {
 // Aparece junto do tamanho em todas as telas e vai para a ficha em branco. Público sem tabela: só o tamanho.
 export const SIZE_REFERENCES: Partial<Record<`${Variant["gender"]}|${Variant["ageGroup"]}`, Record<string, string>>> = {
   "FEMININO|ADULTO": { P: "36-38", M: "40-42", G: "44-46", GG: "48-50", "PLUS SIZE": "52+" },
+  "UNISSEX|JUVENIL": { PP: "12 anos", P: "14 anos", M: "16 anos", G: "17 anos" },
+  "UNISSEX|INFANTO_JUVENIL": ages(8, 11),
+  "UNISSEX|INFANTIL": ages(2, 7),
+  "UNISSEX|BEBE": { RN: "0 a 3 meses", P: "4 a 8 meses", M: "9 a 12 meses", G: "12 a 18 meses" },
 };
 
-export function sizeReference(v: Variant): string | undefined {
-  return SIZE_REFERENCES[`${v.gender}|${v.ageGroup}`]?.[v.size];
+// Infantil e infanto juvenil: o tamanho é a própria idade ("8" = 8 anos).
+function ages(from: number, to: number): Record<string, string> {
+  return Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [String(from + i), `${from + i} anos`]));
 }
 
-// "Feminino · Adulto · Tam. M · Manequim 40-42"; sem detalhes, "Único".
+export function sizeReference(v: Variant): string | undefined {
+  // Peça de menino ou menina usa a tabela do público (sem tabela própria do gênero).
+  const table = SIZE_REFERENCES[`${v.gender}|${v.ageGroup}`] ?? SIZE_REFERENCES[`UNISSEX|${v.ageGroup}`];
+  return table?.[v.size];
+}
+
+// "Feminino · Adulto · Tam. M · Manequim 40-42", "Bebê · Tam. RN · 0 a 3 meses"; sem detalhes, "Único".
 export function describeVariant(v: Variant): string {
   const reference = v.size && sizeReference(v);
   return (
@@ -216,7 +227,8 @@ export function describeVariant(v: Variant): string {
       v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
       v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
       v.size && `Tam. ${v.size}`,
-      reference && `Manequim ${reference}`,
+      // "36-38" é manequim; "12 anos" e "0 a 3 meses" já se explicam.
+      reference && (/[a-z]/i.test(reference) ? reference : `Manequim ${reference}`),
     ]
       .filter(Boolean)
       .join(" · ") || "Único"

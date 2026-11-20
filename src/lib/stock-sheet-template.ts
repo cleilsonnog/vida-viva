@@ -17,9 +17,9 @@ const MEN = ["CAMISETAS", "CAMISAS", "CALÇAS", "BERMUDAS", "SHORTS", "CASACOS"]
 export const STOCK_SHEET_TABS: Tab[] = [
   { name: "Feminino adulto", categories: WOMEN, sizes: ["P", "M", "G", "GG", "PLUS SIZE"] },
   { name: "Masculino adulto", categories: MEN, sizes: ["P", "M", "G", "GG", "PLUS SIZE"] },
-  { name: "Adolescente", categories: WOMEN, sizes: ["PP", "P", "M", "G", "GG"] },
-  { name: "Infanto juvenil", categories: WOMEN, sizes: ["10", "12", "14", "16"] },
-  { name: "Infantil", categories: WOMEN, sizes: ["2", "4", "6", "8"] },
+  { name: "Adolescente", categories: WOMEN, sizes: ["PP", "P", "M", "G"] },
+  { name: "Infanto juvenil", categories: WOMEN, sizes: ["8", "9", "10", "11"] },
+  { name: "Infantil", categories: WOMEN, sizes: ["2", "3", "4", "5", "6", "7"] },
   { name: "Bebê", categories: WOMEN, sizes: ["RN", "P", "M", "G"] },
 ];
 

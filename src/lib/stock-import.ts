@@ -323,7 +323,8 @@ function parseSheet(
       );
     }
 
-    let size = get(r, "Tamanho").toUpperCase().replace(/\s+/g, " ");
+    // "8 anos" = tamanho 8 (infantil e infanto juvenil vão por idade).
+    let size = get(r, "Tamanho").toUpperCase().replace(/\s+/g, " ").replace(/^(\d+) ?ANOS?$/, "$1");
     if (size.length > 10) problems.push("tamanho muito longo");
     if (category?.sizeType === "NENHUM") size = "";
     else if (category && !size) problems.push("informe o tamanho");
