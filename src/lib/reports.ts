@@ -15,7 +15,15 @@ import {
   surveyResponses,
 } from "@/db/schema";
 import { isCoordinator, reportAreas, type CurrentUser } from "./auth";
-import { AREA_LABELS, ATTENDANCE_VIA_LABELS, describeVariant, SERVICE_AREAS, STOCK_AREAS, type StockArea } from "./constants";
+import {
+  AREA_LABELS,
+  ATTENDANCE_VIA_LABELS,
+  describeVariant,
+  groupByAudience,
+  SERVICE_AREAS,
+  STOCK_AREAS,
+  type StockArea,
+} from "./constants";
 import { getAttendanceSummary } from "./data/attendance";
 import { getBoothSummary } from "./data/booths";
 import { getStockBalance, listCategories } from "./data/stock";
@@ -366,17 +374,29 @@ export async function buildStockReport(user: CurrentUser, only?: StockArea): Pro
   );
 
   const summary: Cell[][] = [];
+  const byAudience: Cell[][] = [];
   const detail: Cell[][] = [];
   let low = 0;
   for (const { area, balance, categories: cats } of perArea) {
+    // O mínimo é da categoria inteira (todos os públicos).
     for (const c of cats) {
-      const lines = balance.filter((l) => l.categoryId === c.id);
-      const total = lines.reduce((s, l) => s + l.balance, 0);
+      const total = balance.filter((l) => l.categoryId === c.id).reduce((s, l) => s + l.balance, 0);
       const isLow = c.minStock !== null && total < c.minStock;
       if (isLow) low++;
       if (total === 0 && c.minStock === null) continue;
       summary.push([AREA_LABELS[area], c.name, total, c.minStock ?? "—", isLow ? "Acabando" : "OK"]);
-      for (const l of lines) detail.push([AREA_LABELS[area], c.name, describeVariant(l), l.balance]);
+    }
+    // Por público, como as abas da tela; com um público só (Cestas), a coluna fica "—".
+    const audiences = groupByAudience(balance);
+    const split = audiences.length > 1;
+    for (const a of audiences) {
+      const label = split ? a.label : "—";
+      for (const [name, lines] of Map.groupBy(a.lines, (l) => l.categoryName)) {
+        byAudience.push([AREA_LABELS[area], label, name, lines.reduce((s, l) => s + l.balance, 0)]);
+        for (const l of lines) {
+          detail.push([AREA_LABELS[area], label, name, describeVariant(l, split ? a.hide : {}), l.balance]);
+        }
+      }
     }
   }
 
@@ -384,7 +404,7 @@ export async function buildStockReport(user: CurrentUser, only?: StockArea): Pro
     title: only ? `Estoque — ${AREA_LABELS[only]}` : REPORT_TYPES.estoque,
     subtitle: `Posição de ${formatDate(new Date())}`,
     tiles: [
-      { label: "Itens em estoque", value: sum(detail, 3) },
+      { label: "Itens em estoque", value: sum(detail, 4) },
       { label: "Variantes com saldo", value: detail.length },
       { label: "Categorias acabando", value: low },
     ],
@@ -403,8 +423,21 @@ export async function buildStockReport(user: CurrentUser, only?: StockArea): Pro
         empty: "Estoque vazio.",
       },
       {
+        title: "Por público",
+        columns: [{ label: "Área" }, { label: "Público" }, { label: "Categoria" }, { label: "Saldo", numeric: true }],
+        rows: byAudience,
+        total: ["Total", "", "", sum(byAudience, 3)],
+        empty: "Estoque vazio.",
+      },
+      {
         title: "Por variante",
-        columns: [{ label: "Área" }, { label: "Categoria" }, { label: "Variante" }, { label: "Saldo", numeric: true }],
+        columns: [
+          { label: "Área" },
+          { label: "Público" },
+          { label: "Categoria" },
+          { label: "Variante" },
+          { label: "Saldo", numeric: true },
+        ],
         rows: detail,
         empty: "Estoque vazio.",
       },

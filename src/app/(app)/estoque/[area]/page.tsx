@@ -7,14 +7,12 @@ import { Badge, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import {
   AREA_LABELS,
-  compareSizes,
   describeVariant,
+  groupByAudience,
   isBoothArea,
   parseStockArea,
   STOCK_AREAS,
-  STOCK_AUDIENCES,
   stockAreaSlug,
-  stockAudienceOf,
   type StockArea,
 } from "@/lib/constants";
 import { countPendingDonations, getLowStock, getStockBalance, listRecentDonations } from "@/lib/data/stock";
@@ -45,15 +43,9 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
 
   const total = balance.reduce((s, l) => s + l.balance, 0);
   // Uma aba por público (as mesmas da ficha); só aparecem as que têm peças.
-  const byAudience = Map.groupBy(balance, (l) => stockAudienceOf(l));
-  const audiences = STOCK_AUDIENCES.filter((a) => byAudience.has(a.key));
+  const audiences = groupByAudience(balance);
   const audience = audiences.find((a) => a.key === query.publico) ?? audiences[0];
-  const shown = audience ? (byAudience.get(audience.key) ?? []) : [];
-  // O banco já ordena por categoria e gênero; dentro disso, tamanho na ordem natural (6, 8, 10 e não 10, 6, 8).
-  const byCategory = Map.groupBy(
-    shown.toSorted((a, b) => a.categoryName.localeCompare(b.categoryName) || a.gender.localeCompare(b.gender) || compareSizes(a.size, b.size)),
-    (l) => l.categoryName,
-  );
+  const byCategory = Map.groupBy(audience?.lines ?? [], (l) => l.categoryName);
   // Com uma aba só (Cestas, por exemplo), as abas não ajudam: a variante mostra tudo.
   const hide = audiences.length > 1 && audience ? audience.hide : {};
 
@@ -144,7 +136,7 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
         // Quebra em linhas em vez de rolar de lado: no celular a aba escolhida ficava fora da tela.
         <nav aria-label="Público" className="flex flex-wrap gap-2">
           {audiences.map((a) => {
-            const sum = byAudience.get(a.key)!.reduce((s, l) => s + l.balance, 0);
+            const sum = a.lines.reduce((s, l) => s + l.balance, 0);
             const active = a.key === audience?.key;
             return (
               <Link

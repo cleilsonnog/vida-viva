@@ -284,6 +284,17 @@ export function stockAudienceOf(v: Pick<Variant, "gender" | "ageGroup">): StockA
   }
 }
 
+// Saldo separado por público, na ordem das abas; dentro de cada um, categoria, gênero e tamanho em ordem natural.
+// Usado pela tela do estoque, pela impressão e pelo relatório/planilha, para os três baterem.
+export function groupByAudience<T extends Variant & { categoryName: string }>(lines: T[]) {
+  const sorted = lines.toSorted(
+    (a, b) =>
+      a.categoryName.localeCompare(b.categoryName) || a.gender.localeCompare(b.gender) || compareSizes(a.size, b.size),
+  );
+  const groups = STOCK_AUDIENCES.map((a) => ({ ...a, lines: sorted.filter((l) => stockAudienceOf(l) === a.key) }));
+  return groups.filter((g) => g.lines.length > 0);
+}
+
 // Cor de cada área (tokens em globals.css): a mesma nos cartões e nos gráficos.
 export const AREA_COLORS: Record<Area, string> = {
   CADASTRO: "var(--color-area-cadastro)",
