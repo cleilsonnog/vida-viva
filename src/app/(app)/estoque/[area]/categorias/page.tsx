@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import { Badge, Button, ButtonLink, Card, Loading, PageHeader } from "@/components/ui";
 import { requireArea } from "@/lib/auth";
 import { AREA_LABELS, parseStockArea, SIZE_TYPE_LABELS, stockAreaSlug } from "@/lib/constants";
-import { listCategories } from "@/lib/data/stock";
-import { createCategory, setCategoryActive, setCategoryMinStock } from "../../actions";
-import { CategoryForm } from "./category-form";
+import { countItemsByCategory, listCategories } from "@/lib/data/stock";
+import { createCategory, deleteCategory, setCategoryActive, setCategoryMinStock, updateCategory } from "../../actions";
+import { CategoryEdit, CategoryForm } from "./category-form";
 import { MinStockForm } from "./min-stock-form";
 
 export const metadata: Metadata = { title: "Categorias" };
@@ -23,13 +23,16 @@ async function Categories({ params }: PageProps<"/estoque/[area]/categorias">) {
   const area = parseStockArea((await params).area);
   if (!area) notFound();
   await requireArea(area, { coordinator: true });
-  const list = await listCategories(area, { includeInactive: true });
+  const [list, itemCount] = await Promise.all([
+    listCategories(area, { includeInactive: true }),
+    countItemsByCategory(area),
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`Categorias — ${AREA_LABELS[area]}`}
-        description="Os tipos de item que a área recebe. Com estoque mínimo, o estoque avisa quando está acabando. Desativar só esconde das novas doações."
+        description="Os tipos de item que a área recebe. Com estoque mínimo, o estoque avisa quando está acabando. Desativar só esconde das novas doações. Errou o nome ou o tamanho? Use Editar."
         actions={
           <ButtonLink href={`/estoque/${stockAreaSlug(area)}`} variant="secondary">
             Voltar ao estoque
@@ -57,6 +60,12 @@ async function Categories({ params }: PageProps<"/estoque/[area]/categorias">) {
                 </Button>
               </form>
             </div>
+            <CategoryEdit
+              action={updateCategory.bind(null, area, c.id)}
+              deleteAction={itemCount.has(c.id) ? undefined : deleteCategory.bind(null, area, c.id)}
+              name={c.name}
+              sizeType={c.sizeType}
+            />
           </li>
         ))}
       </ul>

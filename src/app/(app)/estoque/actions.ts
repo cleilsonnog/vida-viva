@@ -23,7 +23,7 @@ import { basketBlockReason, describeVariant, stockAreaSlug, type StockArea } fro
 import { getActiveEvent } from "@/lib/data/events";
 import { getReceivedInEvent, listCategories, listRules, lockBalances } from "@/lib/data/stock";
 import { hit, LIMITS, waitMessage } from "@/lib/rate-limit";
-import { formToObject, isUniqueViolation } from "@/lib/forms";
+import { formToObject, isForeignKeyViolation, isUniqueViolation } from "@/lib/forms";
 import {
   IMPORT_MAX_BYTES,
   parseStockSheets,
@@ -31,7 +31,7 @@ import {
   type ImportError,
   type ImportLine,
 } from "@/lib/stock-import";
-import { todayIso } from "@/lib/text";
+import { isUuid, todayIso } from "@/lib/text";
 import { ANONYMIZED_MESSAGE, isAnonymized } from "@/lib/data/families";
 import {
   adjustmentSchema,
@@ -189,6 +189,81 @@ export async function createCategory(
   }
   revalidatePath(`/estoque/${stockAreaSlug(area)}`, "layout");
   return { ok: true, message: "Categoria criada." };
+}
+
+// Corrigir nome ou tipo de tamanho (ex.: criada sem tamanho por engano). As variantes já gravadas não mudam:
+// mudar para "sem tamanho" não apaga os tamanhos das peças que já entraram.
+export async function updateCategory(
+  area: StockArea,
+  categoryId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireStockArea(area, { coordinator: true });
+  if (!isUuid(categoryId)) return { message: "Categoria não encontrada." };
+  const parsed = categorySchema.safeParse(formToObject(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    const updated = await db.transaction(async (tx) => {
+      const [before] = await tx
+        .select({ name: categories.name, sizeType: categories.sizeType })
+        .from(categories)
+        .where(and(eq(categories.id, categoryId), eq(categories.area, area)));
+      if (!before) return false;
+      await tx.update(categories).set(parsed.data).where(eq(categories.id, categoryId));
+      await audit(
+        { userId: user.id, action: "UPDATE", entity: "category", entityId: categoryId, details: { before, after: parsed.data } },
+        tx,
+      );
+      return true;
+    });
+    if (!updated) return { message: "Categoria não encontrada." };
+  } catch (error) {
+    if (isUniqueViolation(error, "categories_area_name_idx")) {
+      return { errors: { name: ["Já existe outra categoria com este nome"] } };
+    }
+    throw error;
+  }
+  revalidatePath(`/estoque/${stockAreaSlug(area)}`, "layout");
+  return { ok: true, message: "Categoria atualizada." };
+}
+
+// Excluir só categoria criada por engano: sem nenhuma peça registrada (nem com saldo zero).
+// Com histórico, o caminho é desativar — apagar levaria junto entradas, entregas e relatórios.
+export async function deleteCategory(area: StockArea, categoryId: string): Promise<FormState> {
+  const user = await requireStockArea(area, { coordinator: true });
+  if (!isUuid(categoryId)) return { message: "Categoria não encontrada." };
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [category] = await tx
+        .select({ name: categories.name })
+        .from(categories)
+        .where(and(eq(categories.id, categoryId), eq(categories.area, area)))
+        .for("update");
+      if (!category) return "not-found" as const;
+      const [{ n }] = await tx.select({ n: count() }).from(items).where(eq(items.categoryId, categoryId));
+      if (n > 0) return "has-items" as const;
+      // Limite de entrega por categoria sem peça nenhuma não vale nada: sai junto.
+      await tx.delete(distributionRules).where(eq(distributionRules.categoryId, categoryId));
+      await tx.delete(categories).where(eq(categories.id, categoryId));
+      await audit(
+        { userId: user.id, action: "DELETE", entity: "category", entityId: categoryId, details: { name: category.name } },
+        tx,
+      );
+      return "ok" as const;
+    });
+    if (result === "not-found") return { message: "Categoria não encontrada." };
+    if (result === "has-items") {
+      return { message: "Esta categoria já tem peças registradas. Use Desativar." };
+    }
+  } catch (error) {
+    // Uma doação gravada no mesmo instante criou peça nesta categoria.
+    if (isForeignKeyViolation(error)) return { message: "Esta categoria já tem peças registradas. Use Desativar." };
+    throw error;
+  }
+  revalidatePath(`/estoque/${stockAreaSlug(area)}`, "layout");
+  return { ok: true, message: "Categoria excluída." };
 }
 
 // Estoque mínimo da categoria: abaixo dele, o estoque avisa que está acabando.

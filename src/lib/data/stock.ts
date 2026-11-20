@@ -30,6 +30,17 @@ export async function listCategories(area: StockArea, opts: { includeInactive?: 
     .orderBy(asc(categories.name));
 }
 
+// Quantas variantes (peças de qualquer tamanho) cada categoria já teve: sem nenhuma, dá para excluir.
+export async function countItemsByCategory(area: StockArea): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ categoryId: items.categoryId, n: count() })
+    .from(items)
+    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .where(eq(categories.area, area))
+    .groupBy(items.categoryId);
+  return new Map(rows.map((r) => [r.categoryId, r.n]));
+}
+
 export type StockLine = {
   itemId: string;
   categoryId: string;
