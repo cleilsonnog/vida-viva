@@ -200,8 +200,11 @@ type Variant = {
 
 // Manequim de referência de cada tamanho, por público (ficha de estoque da equipe, nov/2026).
 // Aparece junto do tamanho em todas as telas e vai para a ficha em branco. Público sem tabela: só o tamanho.
+const ADULT = { P: "36-38", M: "40-42", G: "44-46", GG: "48-50", "PLUS SIZE": "52+" };
 export const SIZE_REFERENCES: Partial<Record<`${Variant["gender"]}|${Variant["ageGroup"]}`, Record<string, string>>> = {
-  "FEMININO|ADULTO": { P: "36-38", M: "40-42", G: "44-46", GG: "48-50", "PLUS SIZE": "52+" },
+  "FEMININO|ADULTO": ADULT,
+  "MASCULINO|ADULTO": ADULT, // a equipe usa o mesmo manequim no masculino
+  "UNISSEX|ADULTO": ADULT,
   "UNISSEX|JUVENIL": { PP: "12 anos", P: "14 anos", M: "16 anos", G: "17 anos" },
   "UNISSEX|INFANTO_JUVENIL": ages(8, 11),
   "UNISSEX|INFANTIL": ages(2, 7),
