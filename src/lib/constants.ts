@@ -167,7 +167,7 @@ export const SIZE_SUGGESTIONS: Record<SizeType, string[]> = {
 // Tamanhos de roupa de cada faixa etária, na doação: com a faixa escolhida, só aparecem os dela
 // (adolescente PP a G, infantil 2 a 7...). "Todas as idades" e calçado mostram a lista inteira.
 const ROUPA_BY_AGE: Partial<Record<(typeof AGE_GROUPS)[number], string[]>> = {
-  ADULTO: ["PP", "P", "M", "G", "GG", "XG", "PLUS SIZE", "G1", "G2", "G3", "36", "38", "40", "42", "44", "46", "48"],
+  ADULTO: ["PP", "P", "M", "G", "GG", "XG", "PLUS SIZE", "G1", "G2", "G3"],
   JUVENIL: ["PP", "P", "M", "G"],
   INFANTO_JUVENIL: ["8", "9", "10", "11"],
   INFANTIL: ["2", "3", "4", "5", "6", "7"],
