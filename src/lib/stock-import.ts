@@ -1,6 +1,6 @@
 import "server-only";
 import readXlsxFile from "read-excel-file/node";
-import type { AGE_GROUPS, ITEM_GENDERS, SizeType } from "./constants";
+import { AGE_GROUP_LABELS, ageSizesFor, type AGE_GROUPS, type ITEM_GENDERS, type SizeType } from "./constants";
 import { normalizeName } from "./text";
 
 // Importação de estoque por planilha (.xlsx ou .csv). Aceita dois formatos:
@@ -336,6 +336,13 @@ function parseSheet(
     if (size.length > 10) problems.push("tamanho muito longo");
     if (category?.sizeType === "NENHUM") size = "";
     else if (category && !size) problems.push("informe o tamanho");
+    else if (category && ageGroup && size) {
+      // Mesmo filtro da doação: tamanho de outra faixa costuma ser erro de digitação ou de aba.
+      const allowed = ageSizesFor(category.sizeType, ageGroup);
+      if (allowed && !allowed.includes(size)) {
+        problems.push(`tamanho "${size}" não é de ${AGE_GROUP_LABELS[ageGroup]} (use ${allowed.join(", ")})`);
+      }
+    }
 
     if (problems.length > 0) {
       errors.push({ sheet: sheet.name, row, message: problems.join("; ") });

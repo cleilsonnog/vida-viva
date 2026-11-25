@@ -174,9 +174,15 @@ const ROUPA_BY_AGE: Partial<Record<(typeof AGE_GROUPS)[number], string[]>> = {
   BEBE: ["RN", "4-8M", "9-12M", "12-18M"],
 };
 
+// Tamanhos aceitos para a faixa; null = sem filtro (calçado, sem tamanho, "Todas as idades").
+// A importação de planilha usa a mesma lista para recusar tamanho de outra faixa.
+export function ageSizesFor(sizeType: SizeType, ageGroup: (typeof AGE_GROUPS)[number]): string[] | null {
+  if (sizeType !== "ROUPA" && sizeType !== "ROUPA_INFANTIL") return null;
+  return ROUPA_BY_AGE[ageGroup] ?? null;
+}
+
 export function sizeSuggestionsFor(sizeType: SizeType, ageGroup: (typeof AGE_GROUPS)[number]): string[] {
-  if (sizeType !== "ROUPA" && sizeType !== "ROUPA_INFANTIL") return SIZE_SUGGESTIONS[sizeType];
-  return ROUPA_BY_AGE[ageGroup] ?? SIZE_SUGGESTIONS[sizeType];
+  return ageSizesFor(sizeType, ageGroup) ?? SIZE_SUGGESTIONS[sizeType];
 }
 
 export const MOVEMENT_LABELS = {
