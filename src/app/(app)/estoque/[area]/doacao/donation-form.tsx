@@ -6,13 +6,15 @@ import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/c
 import {
   AGE_GROUP_LABELS,
   ITEM_GENDER_LABELS,
-  SIZE_SUGGESTIONS,
-  SIZE_TYPES,
+  sizeSuggestionsFor,
+  type AGE_GROUPS,
   type SizeType,
 } from "@/lib/constants";
 import type { FormState } from "@/lib/validations";
 
 type Category = { id: string; name: string; sizeType: SizeType };
+type AgeGroup = (typeof AGE_GROUPS)[number];
+type Line = { key: number; categoryId: string; ageGroup: AgeGroup };
 
 let nextKey = 1;
 
@@ -28,8 +30,10 @@ export function DonationForm({
   cancelHref: string;
 }) {
   const [state, action, pending] = useActionState(donationAction, undefined);
-  // Cada linha guarda a categoria escolhida para saber se pede tamanho.
-  const [lines, setLines] = useState([{ key: 0, categoryId: "" }]);
+  // Cada linha guarda a categoria (pede tamanho?) e a faixa etária (quais tamanhos sugerir).
+  const [lines, setLines] = useState<Line[]>([{ key: 0, categoryId: "", ageGroup: "TODAS" }]);
+  const updateLine = (key: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const errors = state?.errors ?? {};
   const categoryOptions = Object.fromEntries(categories.map((c) => [c.id, c.name]));
   const sizeTypeOf = (id: string) => categories.find((c) => c.id === id)?.sizeType;
@@ -76,11 +80,7 @@ export function DonationForm({
                     options={categoryOptions}
                     placeholder="Escolha…"
                     value={line.categoryId}
-                    onChange={(ev) =>
-                      setLines((ls) =>
-                        ls.map((l) => (l.key === line.key ? { ...l, categoryId: ev.target.value } : l)),
-                      )
-                    }
+                    onChange={(ev) => updateLine(line.key, { categoryId: ev.target.value })}
                     required
                   />
                 </Field>
@@ -101,14 +101,26 @@ export function DonationForm({
                   <Select id={`l${line.key}-gender`} name={`lines.${i}.gender`} options={ITEM_GENDER_LABELS} />
                 </Field>
                 <Field label="Faixa etária" htmlFor={`l${line.key}-age`}>
-                  <Select id={`l${line.key}-age`} name={`lines.${i}.ageGroup`} options={AGE_GROUP_LABELS} />
+                  <Select
+                    id={`l${line.key}-age`}
+                    name={`lines.${i}.ageGroup`}
+                    options={AGE_GROUP_LABELS}
+                    value={line.ageGroup}
+                    onChange={(ev) => updateLine(line.key, { ageGroup: ev.target.value as AgeGroup })}
+                  />
                 </Field>
                 {sizeType && sizeType !== "NENHUM" && (
                   <Field label="Tamanho" htmlFor={`l${line.key}-size`} errors={e("size")}>
+                    {/* Sugestões só da faixa escolhida; o campo continua aceitando outro valor. */}
+                    <datalist id={`sizes-${line.key}`}>
+                      {sizeSuggestionsFor(sizeType, line.ageGroup).map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
                     <Input
                       id={`l${line.key}-size`}
                       name={`lines.${i}.size`}
-                      list={`sizes-${sizeType}`}
+                      list={`sizes-${line.key}`}
                       autoComplete="off"
                       className="uppercase"
                       required
@@ -122,19 +134,11 @@ export function DonationForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => setLines((ls) => [...ls, { key: nextKey++, categoryId: "" }])}
+          onClick={() => setLines((ls) => [...ls, { key: nextKey++, categoryId: "", ageGroup: "TODAS" }])}
         >
           + Adicionar item
         </Button>
       </Card>
-
-      {SIZE_TYPES.map((t) => (
-        <datalist key={t} id={`sizes-${t}`}>
-          {SIZE_SUGGESTIONS[t].map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      ))}
 
       <FormMessage state={state} />
       <div className="flex flex-wrap gap-2">
