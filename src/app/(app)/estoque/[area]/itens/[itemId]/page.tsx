@@ -25,9 +25,8 @@ async function Item({ params }: PageProps<"/estoque/[area]/itens/[itemId]">) {
   const area = parseStockArea(slug);
   if (!area || !isUuid(itemId)) notFound();
   const user = await requireArea(area);
-  const item = await getItem(area, itemId);
+  const [item, movements] = await Promise.all([getItem(area, itemId), listItemMovements(itemId)]);
   if (!item) notFound();
-  const movements = await listItemMovements(itemId);
 
   return (
     <div className="space-y-6">

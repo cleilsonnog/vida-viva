@@ -416,13 +416,20 @@ async function Attention({
 }) {
   const items: { href?: string; text: string; warn?: boolean }[] = [];
 
-  const perArea = await Promise.all(
-    areas.map(async (a) => ({
-      area: a,
-      low: await getLowStock(a),
-      pending: await countPendingDonations(a),
-    })),
-  );
+  // Tudo o que não depende de outra consulta vai junto (antes eram 5 idas ao banco em fila).
+  const coordinated = AREAS.filter((a) => isCoordinator(user, a));
+  const [perArea, quick, without, event, review] = await Promise.all([
+    Promise.all(
+      areas.map(async (a) => {
+        const [low, pending] = await Promise.all([getLowStock(a), countPendingDonations(a)]);
+        return { area: a, low, pending };
+      }),
+    ),
+    isCoordinator(user, "CADASTRO") ? countQuickRegistrations() : 0,
+    isCoordinator(user, "ACOMPANHAMENTO") ? countFamiliesWithoutService() : 0,
+    getActiveEvent(),
+    canDecideBasketProgram(user) ? countEnrollmentsInReview() : 0,
+  ]);
   for (const { area, low, pending } of perArea) {
     const slug = stockAreaSlug(area);
     for (const l of low) {
@@ -439,16 +446,10 @@ async function Attention({
       });
     }
   }
-  const [quick, without] = await Promise.all([
-    isCoordinator(user, "CADASTRO") ? countQuickRegistrations() : 0,
-    isCoordinator(user, "ACOMPANHAMENTO") ? countFamiliesWithoutService() : 0,
-  ]);
   // Fichas incompletas: coordenador do Cadastro. Famílias sem atendimento: coordenador do Acompanhamento.
   if (quick) items.push({ href: "/familias", text: quick === 1 ? "1 ficha incompleta" : `${quick} fichas incompletas` });
   if (without) items.push({ href: "/relatorios/familias?sem=1", text: `${without} famílias sem atendimento há 60 dias` });
   // Escala do evento ativo: setores que o usuário coordena e ainda têm posto descoberto.
-  const event = await getActiveEvent();
-  const coordinated = AREAS.filter((a) => isCoordinator(user, a));
   if (event && coordinated.length > 0) {
     const slots = await listSchedule(event.id, coordinated);
     for (const area of coordinated) {
@@ -465,14 +466,11 @@ async function Attention({
       }
     }
   }
-  if (canDecideBasketProgram(user)) {
-    const review = await countEnrollmentsInReview();
-    if (review) {
-      items.push({
-        href: "/programa-cestas?status=EM_AVALIACAO",
-        text: `${review} ${review === 1 ? "inscrição" : "inscrições"} de cesta em avaliação`,
-      });
-    }
+  if (review) {
+    items.push({
+      href: "/programa-cestas?status=EM_AVALIACAO",
+      text: `${review} ${review === 1 ? "inscrição" : "inscrições"} de cesta em avaliação`,
+    });
   }
 
   return (

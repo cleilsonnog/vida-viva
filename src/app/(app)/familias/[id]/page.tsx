@@ -54,16 +54,21 @@ export default function FamilyPage(props: PageProps<"/familias/[id]">) {
 async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   const [{ id }, user] = await Promise.all([params, requireUser()]);
   if (!isUuid(id)) notFound();
-  const family = await getFamily(id, user);
+  // Quem não vê o histórico completo fica só com o que é da própria área (ver canSeeFullHistory).
+  const fullHistory = canSeeFullHistory(user);
+  // Consultas pelo id da URL, junto com a ficha (antes iam uma depois da outra).
+  const [family, event, present, attended, records] = await Promise.all([
+    getFamily(id, user),
+    getActiveEvent(),
+    getActiveEvent().then((e) => (e ? getPresenceMap(e.id, [id]).then((m) => m.get(id)) : undefined)),
+    fullHistory ? listFamilyAttendances(id) : [],
+    user.isAdmin ? countFamilyRecords(id) : null,
+  ]);
   if (!family) notFound();
 
   const responsible = family.people.find((p) => p.isResponsible);
-  // Quem não vê o histórico completo fica só com o que é da própria área (ver canSeeFullHistory).
-  const fullHistory = canSeeFullHistory(user);
   const ownAreas = fullHistory ? null : user.areas.map((a) => a.area);
   const canEditPerson = canEditPeople(user);
-  const [event, attended] = await Promise.all([getActiveEvent(), fullHistory ? listFamilyAttendances(family.id) : []]);
-  const present = event ? (await getPresenceMap(event.id, [family.id])).get(family.id) : undefined;
   const canEditFamily = hasArea(user, "CADASTRO");
   const canSocial = hasArea(user, "SOCIAL");
   // CPF inteiro (formatado) só para o Cadastro; os outros já recebem mascarado do getFamily.
@@ -71,7 +76,6 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
   const canRemove = isCoordinator(user, "CADASTRO");
   // Dados apagados a pedido (LGPD): a ficha só mostra números e não aceita registros novos.
   const anonymized = !!family.anonymizedAt;
-  const records = user.isAdmin ? await countFamilyRecords(family.id) : null;
   const address = [
     [family.street, family.number].filter(Boolean).join(", "),
     family.neighborhood,

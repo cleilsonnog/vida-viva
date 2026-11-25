@@ -39,7 +39,7 @@ export function ButtonLink({
 }
 
 const inputStyles =
-  "block w-full min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20";
+  "block w-full min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 aria-invalid:border-red-600 aria-invalid:focus:ring-red-600/20";
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`${inputStyles} ${className}`} {...props} />;
@@ -82,8 +82,9 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  // data-invalid: o ActionForm marca o campo (aria-invalid) e leva o voluntário até ele.
   return (
-    <div className={`space-y-1 ${className}`}>
+    <div className={`space-y-1 ${className}`} data-invalid={errors?.length ? "" : undefined}>
       <label htmlFor={htmlFor} className="block text-sm font-medium text-stone-700">
         {label}
       </label>
@@ -152,6 +153,7 @@ export function FormMessage({ state }: { state?: { message?: string; ok?: boolea
   return (
     <p
       role="status"
+      data-form-message=""
       className={`rounded-lg px-3 py-2 text-sm ${state.ok ? "bg-brand-50 text-brand-800" : "bg-red-50 text-red-800"}`}
     >
       {state.message}
