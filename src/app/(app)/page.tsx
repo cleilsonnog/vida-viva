@@ -6,6 +6,7 @@ import {
   ShoppingBasket,
   TriangleAlert,
   Users,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -234,7 +235,7 @@ async function Tiles({
   const t = await getTiles(areas, eventId);
   const fmt = (n: number) => n.toLocaleString("pt-BR");
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className={`grid grid-cols-2 gap-4 ${t.baskets ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-4"}`}>
       <Tile
         label="Famílias presentes"
         value={eventId ? fmt(t.served) : "—"}
@@ -275,9 +276,16 @@ async function Tiles({
       <Tile
         label="Doações no mês"
         value={fmt(t.donatedMonth)}
-        hint="itens recebidos"
+        hint="entradas lançadas neste mês"
         icon={HandHeart}
         color="var(--color-area-kids)"
+      />
+      <Tile
+        label="Em estoque"
+        value={fmt(t.inStock)}
+        hint="saldo agora, com as correções"
+        icon={Warehouse}
+        color="var(--color-area-acompanhamento)"
       />
     </div>
   );

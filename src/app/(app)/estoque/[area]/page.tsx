@@ -1,4 +1,4 @@
-import { FileDown, Printer } from "lucide-react";
+import { FileDown, Printer, Warehouse } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -54,7 +54,7 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
       <StockTabs current={area} />
       <PageHeader
         title={`Estoque — ${AREA_LABELS[area]}`}
-        description={`${total} ${total === 1 ? "item" : "itens"} em estoque. Toque num item para ver o histórico${isCoordinator(user, area) ? " ou lançar descarte/ajuste" : ""}.`}
+        description={`Toque num item para ver o histórico${isCoordinator(user, area) ? " ou lançar descarte/ajuste" : ""}.`}
         actions={
           <>
             {/* No Kids, os brindes saem pelas barracas; a entrega por criança fica como opção. */}
@@ -95,6 +95,27 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
           </>
         }
       />
+
+      {/* Total em destaque: é o saldo (entradas − saídas, com ajustes), o mesmo "Em estoque" do painel. */}
+      <div className="grid grid-cols-2 gap-4 sm:max-w-xl">
+        <Card className={audiences.length > 1 ? "" : "col-span-2 sm:col-span-1"}>
+          <p className="flex items-center gap-2 text-sm font-medium text-stone-600">
+            <Warehouse className="size-4 text-brand-700" aria-hidden />
+            Total em estoque
+          </p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900 sm:text-4xl">{total.toLocaleString("pt-BR")}</p>
+          <p className="text-sm text-stone-500">{area === "CESTAS" ? "cestas" : "peças"} agora, já com as correções</p>
+        </Card>
+        {audiences.length > 1 && audience && (
+          <Card>
+            <p className="text-sm font-medium text-stone-600">{audience.label}</p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900 sm:text-4xl">
+              {audience.lines.reduce((s, l) => s + l.balance, 0).toLocaleString("pt-BR")}
+            </p>
+            <p className="text-sm text-stone-500">no público escolhido abaixo</p>
+          </Card>
+        )}
+      </div>
 
       {query.doacao && (
         <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">

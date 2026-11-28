@@ -55,6 +55,17 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
         )
     : [{ n: 0 }];
 
+  // Saldo de agora (entradas − saídas, ajustes incluídos): o mesmo total da tela do estoque.
+  // "Doações no mês" só soma entradas, então peça lançada a mais e corrigida depois continua lá.
+  const [inStock] = areas.length
+    ? await db
+        .select({ n: sql<number>`coalesce(sum(${stockMovements.quantity}), 0)::int` })
+        .from(stockMovements)
+        .innerJoin(items, eq(items.id, stockMovements.itemId))
+        .innerJoin(categories, eq(categories.id, items.categoryId))
+        .where(inArray(categories.area, areas))
+    : [{ n: 0 }];
+
   let baskets: { delivered: number; enrolled: number } | null = null;
   if (areas.includes("CESTAS")) {
     const [d] = await db
@@ -65,7 +76,7 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
     baskets = { delivered: d.n, enrolled: e.n };
   }
 
-  return { served: served.n, servedPeople: served.people, deliveredToday: deliveredToday.n, donatedMonth: donatedMonth.n, baskets };
+  return { served: served.n, servedPeople: served.people, deliveredToday: deliveredToday.n, donatedMonth: donatedMonth.n, inStock: inStock.n, baskets };
 }
 
 // Semanas (segunda a domingo) das últimas N, inclusive a atual, como "AAAA-MM-DD" da segunda.
