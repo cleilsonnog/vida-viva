@@ -129,12 +129,12 @@ export function sheetAudience(name: string): {
 }
 
 // "8 anos" = 8 (infantil e infanto juvenil vão por idade); bebê por meses: "4 a 8 meses" = "4-8M",
-// e "0 a 3 meses" = RN.
+// "0 a 3 meses" = RN e "12 a 18 meses" (faixa antiga) = 13-18M.
 export function normalizeSize(text: string): string {
   const size = normalizeName(text).toUpperCase()
     .replace(/^(\d+) ?ANOS?$/, "$1")
     .replace(/^(\d+) ?(?:A|-|ATE) ?(\d+) ?(?:MESES|MES|M)$/, "$1-$2M");
-  return size === "0-3M" ? "RN" : size;
+  return size === "0-3M" ? "RN" : size === "12-18M" ? "13-18M" : size;
 }
 
 // "BLUSAS" → "blusa", "MACACÕES" → "macacao": a ficha usa o plural; o catálogo, o singular.

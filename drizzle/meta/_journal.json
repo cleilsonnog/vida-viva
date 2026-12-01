@@ -134,6 +134,13 @@
       "when": 1795200340317,
       "tag": "0018_estoque_ficha",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796083698521,
+      "tag": "0019_bebe_13_18m",
+      "breakpoints": true
     }
   ]
 }
