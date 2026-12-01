@@ -19,6 +19,7 @@ import {
   AREA_LABELS,
   ATTENDANCE_VIA_LABELS,
   describeVariant,
+  audienceSections,
   groupByAudience,
   SERVICE_AREAS,
   STOCK_AREAS,
@@ -391,7 +392,7 @@ export async function buildStockReport(user: CurrentUser, only?: StockArea): Pro
     const split = audiences.length > 1;
     for (const a of audiences) {
       const label = split ? a.label : "—";
-      for (const [name, lines] of Map.groupBy(a.lines, (l) => l.categoryName)) {
+      for (const [name, lines] of audienceSections(a)) {
         byAudience.push([AREA_LABELS[area], label, name, lines.reduce((s, l) => s + l.balance, 0)]);
         for (const l of lines) {
           detail.push([AREA_LABELS[area], label, name, describeVariant(l, split ? a.hide : {}), l.balance]);

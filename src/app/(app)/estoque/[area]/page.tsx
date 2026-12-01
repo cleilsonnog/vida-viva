@@ -8,6 +8,7 @@ import { hasArea, isCoordinator, requireArea, requireUser } from "@/lib/auth";
 import {
   AREA_LABELS,
   describeVariant,
+  audienceSections,
   groupByAudience,
   isBoothArea,
   parseStockArea,
@@ -45,7 +46,8 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
   // Uma aba por público (as mesmas da ficha); só aparecem as que têm peças.
   const audiences = groupByAudience(balance);
   const audience = audiences.find((a) => a.key === query.publico) ?? audiences[0];
-  const byCategory = Map.groupBy(audience?.lines ?? [], (l) => l.categoryName);
+  // Um cartão por categoria (nos calçados, por categoria e gênero).
+  const sections = audience ? audienceSections(audience) : [];
   // Com uma aba só (Cestas, por exemplo), as abas não ajudam: a variante mostra tudo.
   const hide = audiences.length > 1 && audience ? audience.hide : {};
 
@@ -148,7 +150,7 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
         </div>
       )}
 
-      {byCategory.size === 0 && (
+      {sections.length === 0 && (
         <Card>
           <p className="text-stone-600">Nada em estoque ainda. Comece registrando uma doação.</p>
         </Card>
@@ -178,7 +180,7 @@ async function Stock({ params, searchParams }: PageProps<"/estoque/[area]">) {
           })}
         </nav>
       )}
-      {[...byCategory].map(([name, lines]) => (
+      {sections.map(([name, lines]) => (
         <Card key={name} className="p-0 sm:p-0">
           <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
             {/* O mínimo é da categoria inteira: com abas, o selo ficaria no público errado (fica só o aviso acima). */}

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PrintButton } from "@/components/print-button";
 import { ButtonLink, Loading } from "@/components/ui";
 import { requireArea } from "@/lib/auth";
-import { AREA_LABELS, describeVariant, groupByAudience, parseStockArea, stockAreaSlug } from "@/lib/constants";
+import { AREA_LABELS, audienceSections, describeVariant, groupByAudience, parseStockArea, stockAreaSlug } from "@/lib/constants";
 import { getLowStock, getStockBalance } from "@/lib/data/stock";
 
 export const metadata: Metadata = { title: "Imprimir estoque" };
@@ -72,7 +72,7 @@ async function PrintStock({ searchParams }: PageProps<"/imprimir/estoque">) {
               </div>
             )}
             <div className="space-y-5">
-              {[...Map.groupBy(a.lines, (l) => l.categoryName)].map(([name, lines]) => {
+              {audienceSections(a).map(([name, lines]) => {
                 const sum = lines.reduce((s, l) => s + l.balance, 0);
                 // O mínimo é da categoria inteira: separado por público, a marca ficaria no público errado.
                 const lowInfo = split ? undefined : lowByName.get(name);

@@ -217,6 +217,7 @@ type Variant = {
   gender: keyof typeof ITEM_GENDER_LABELS;
   ageGroup: keyof typeof AGE_GROUP_LABELS;
   size: string;
+  sizeType?: SizeType; // da categoria; calçado mostra "Nº 37" em vez de "Tam. 37"
 };
 
 // Manequim de referência de cada tamanho, por público (ficha de estoque da equipe, nov/2026).
@@ -252,7 +253,7 @@ export function describeVariant(v: Variant, hide: { gender?: boolean; ageGroup?:
     [
       !hide.gender && v.gender !== "UNISSEX" && ITEM_GENDER_LABELS[v.gender],
       !hide.ageGroup && v.ageGroup !== "TODAS" && AGE_GROUP_LABELS[v.ageGroup],
-      v.size && `Tam. ${v.size}`,
+      v.size && `${v.sizeType === "CALCADO" ? "Nº" : "Tam."} ${v.size}`,
       // "36-38" é manequim; "12 anos" e "0 a 3 meses" já se explicam.
       reference && (/[a-z]/i.test(reference) ? reference : `Manequim ${reference}`),
     ]
@@ -284,11 +285,14 @@ export const STOCK_AUDIENCES = [
   { key: "infanto-juvenil", label: "Infanto juvenil", hide: { ageGroup: true } },
   { key: "infantil", label: "Infantil", hide: { ageGroup: true } },
   { key: "bebe", label: "Bebê", hide: { ageGroup: true } },
+  // Calçado vai numa aba só (todas as idades), separado por gênero: quem procura um par pensa no número.
+  { key: "calcados", label: "Calçados", hide: { gender: true } },
   { key: "outros", label: "Outros", hide: {} }, // unissex adulto e "todas as idades" (cama, acessórios...)
 ] as const;
 export type StockAudience = (typeof STOCK_AUDIENCES)[number]["key"];
 
-export function stockAudienceOf(v: Pick<Variant, "gender" | "ageGroup">): StockAudience {
+export function stockAudienceOf(v: Pick<Variant, "gender" | "ageGroup" | "sizeType">): StockAudience {
+  if (v.sizeType === "CALCADO") return "calcados";
   switch (v.ageGroup) {
     case "ADULTO":
       return v.gender === "FEMININO" ? "feminino-adulto" : v.gender === "MASCULINO" ? "masculino-adulto" : "outros";
@@ -314,6 +318,18 @@ export function groupByAudience<T extends Variant & { categoryName: string }>(li
   );
   const groups = STOCK_AUDIENCES.map((a) => ({ ...a, lines: sorted.filter((l) => stockAudienceOf(l) === a.key) }));
   return groups.filter((g) => g.lines.length > 0);
+}
+
+// Blocos dentro de uma aba: por categoria; nos calçados, por categoria e gênero ("Calçado · Feminino"),
+// já com a numeração em ordem (groupByAudience ordena categoria, gênero e tamanho).
+export function audienceSections<T extends Variant & { categoryName: string }>(
+  audience: { key: StockAudience; lines: T[] },
+): [string, T[]][] {
+  const key =
+    audience.key === "calcados"
+      ? (l: T) => `${l.categoryName} · ${ITEM_GENDER_LABELS[l.gender]}`
+      : (l: T) => l.categoryName;
+  return [...Map.groupBy(audience.lines, key)];
 }
 
 // Cor de cada área (tokens em globals.css): a mesma nos cartões e nos gráficos.

@@ -14,7 +14,7 @@ import {
   stockMovements,
   users,
 } from "@/db/schema";
-import type { AGE_GROUPS, Area, StockArea } from "../constants";
+import type { AGE_GROUPS, Area, SIZE_TYPES, StockArea } from "../constants";
 
 export async function listCategories(area: StockArea, opts: { includeInactive?: boolean } = {}) {
   return db
@@ -48,6 +48,7 @@ export type StockLine = {
   gender: "FEMININO" | "MASCULINO" | "UNISSEX";
   ageGroup: (typeof AGE_GROUPS)[number];
   size: string;
+  sizeType: (typeof SIZE_TYPES)[number];
   balance: number;
 };
 
@@ -62,6 +63,7 @@ export async function getStockBalance(area: StockArea): Promise<StockLine[]> {
       gender: items.gender,
       ageGroup: items.ageGroup,
       size: items.size,
+      sizeType: categories.sizeType,
       balance,
     })
     .from(items)
@@ -98,6 +100,7 @@ export async function getItem(area: StockArea, itemId: string) {
       gender: items.gender,
       ageGroup: items.ageGroup,
       size: items.size,
+      sizeType: categories.sizeType,
       categoryName: categories.name,
       balance: sql<number>`(select coalesce(sum(${stockMovements.quantity}), 0)::int from ${stockMovements} where ${stockMovements.itemId} = ${items.id})`,
     })
