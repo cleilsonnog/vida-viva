@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: { default: "Vida Viva", template: "%s · Vida Viva" },
   description: "Gestão da Ação Social Vida Viva — Igreja Semeando Família",
+  // iPhone: abre sem a barra do Safari e com o nome certo embaixo do ícone (o ícone é o app/apple-icon.png).
+  appleWebApp: { capable: true, title: "Vida Viva", statusBarStyle: "default" },
+  applicationName: "Vida Viva",
 };
 
 export const viewport: Viewport = {
