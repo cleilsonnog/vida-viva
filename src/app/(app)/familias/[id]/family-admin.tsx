@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, Field, FormMessage, Input } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -65,7 +65,7 @@ function Confirm({
   text: string;
   button: string;
 }) {
-  const [state, action, pending] = useActionState(serverAction, undefined);
+  const [state, action, pending] = useSafeActionState(serverAction, undefined);
   return (
     <Card className="space-y-3 border-red-200">
       <h3 className="font-medium text-red-900">{title}</h3>

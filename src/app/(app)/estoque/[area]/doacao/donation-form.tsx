@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import {
@@ -29,7 +30,7 @@ export function DonationForm({
   today: string;
   cancelHref: string;
 }) {
-  const [state, action, pending] = useActionState(donationAction, undefined);
+  const [state, action, pending] = useSafeActionState(donationAction, undefined);
   // Cada linha guarda a categoria (pede tamanho?) e a faixa etária (quais tamanhos sugerir).
   const [lines, setLines] = useState<Line[]>([{ key: 0, categoryId: "", ageGroup: "TODAS" }]);
   const updateLine = (key: number, patch: Partial<Line>) =>

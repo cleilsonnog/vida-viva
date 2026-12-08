@@ -1,7 +1,7 @@
 "use client";
 
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { CircleCheck } from "lucide-react";
-import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, FormMessage, Textarea } from "@/components/ui";
 import {
@@ -17,7 +17,7 @@ import {
 import { saveSurvey } from "./actions";
 
 export function SurveyForm() {
-  const [state, action, pending] = useActionState(saveSurvey, undefined);
+  const [state, action, pending] = useSafeActionState(saveSurvey, undefined);
 
   return (
     <div className="space-y-4">

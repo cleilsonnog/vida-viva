@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -18,7 +19,7 @@ function useResetOnSuccess(state: FormState) {
 }
 
 export function CreateSlotForm({ action: slotAction }: { action: Action }) {
-  const [state, action, pending] = useActionState(slotAction, undefined);
+  const [state, action, pending] = useSafeActionState(slotAction, undefined);
   const ref = useResetOnSuccess(state);
   const errors = state?.errors ?? {};
   return (
@@ -40,7 +41,7 @@ export function CreateSlotForm({ action: slotAction }: { action: Action }) {
 }
 
 export function NeededForm({ slotId, needed }: { slotId: string; needed: number }) {
-  const [state, action, pending] = useActionState(setSlotNeeded.bind(null, slotId), undefined);
+  const [state, action, pending] = useSafeActionState(setSlotNeeded.bind(null, slotId), undefined);
   return (
     <ActionForm action={action} className="flex items-center gap-2">
       <label htmlFor={`needed-${slotId}`} className="text-sm text-stone-600">
@@ -60,7 +61,9 @@ export function NeededForm({ slotId, needed }: { slotId: string; needed: number 
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "…" : "Salvar"}
       </Button>
-      {state?.errors?.needed && <span className="text-sm text-red-700">{state.errors.needed[0]}</span>}
+      {(state?.errors?.needed || (!state?.ok && state?.message)) && (
+        <span className="text-sm text-red-700">{state.errors?.needed?.[0] ?? state.message}</span>
+      )}
     </ActionForm>
   );
 }
@@ -69,7 +72,7 @@ export function NeededForm({ slotId, needed }: { slotId: string; needed: number 
 type UserOption = { id: string; name: string; inArea: boolean; note: string | null };
 
 export function AssignForm({ slotId, users }: { slotId: string; users: UserOption[] }) {
-  const [state, action, pending] = useActionState(assignVolunteer.bind(null, slotId), undefined);
+  const [state, action, pending] = useSafeActionState(assignVolunteer.bind(null, slotId), undefined);
   const ref = useResetOnSuccess(state);
   const [userId, setUserId] = useState("");
   // Depois de escalar, volta a escolha para "ninguém" (ajuste durante a renderização, sem efeito).

@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { Button, Card, FormMessage } from "@/components/ui";
 import type { UserFormState } from "./actions";
 import { TempPassword } from "./temp-password";
 
 export function ResetPassword({ action: resetAction }: { action: (state: UserFormState) => Promise<UserFormState> }) {
-  const [state, action, pending] = useActionState(resetAction, undefined);
+  const [state, action, pending] = useSafeActionState(resetAction, undefined);
   return (
     <Card className="space-y-3">
       <h2 className="text-lg font-medium">Senha</h2>

@@ -15,6 +15,11 @@ export const getActiveEvent = cache(async () => {
   );
 });
 
+// Eventos marcados para uma data (o aviso de "evento de hoje não está ativo").
+export async function listEventsOn(date: string) {
+  return db.query.events.findMany({ where: eq(events.date, date), columns: { id: true, name: true } });
+}
+
 export async function listEvents() {
   return db.query.events.findMany({ orderBy: desc(events.date) });
 }

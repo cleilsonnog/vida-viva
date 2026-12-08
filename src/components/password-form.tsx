@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef, useState } from "react";
 import { changePassword } from "@/app/trocar-senha/actions";
 import { ActionForm } from "@/components/action-form";
 import { PasswordInput } from "@/components/password-input";
@@ -10,7 +11,7 @@ import { checkPassword, PASSWORD_MAX, PASSWORD_MIN, passwordStrength } from "@/l
 // Formulário de nova senha. `askCurrent` = false só na troca obrigatória do primeiro acesso.
 // `personal`: nome (e e-mail, se houver) da pessoa, para o indicador avisar antes de enviar.
 export function PasswordForm({ askCurrent, personal = [] }: { askCurrent: boolean; personal?: string[] }) {
-  const [state, action, pending] = useActionState(changePassword, undefined);
+  const [state, action, pending] = useSafeActionState(changePassword, undefined);
   const formRef = useRef<HTMLFormElement>(null);
   const [typed, setTyped] = useState("");
   const e = state?.errors ?? {};

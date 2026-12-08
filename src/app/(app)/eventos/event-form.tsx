@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import { createEvent, setEventHours } from "./actions";
 
 export function EventForm() {
-  const [state, action, pending] = useActionState(createEvent, undefined);
+  const [state, action, pending] = useSafeActionState(createEvent, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function EventForm() {
 
 // Data e horário da ação de um evento já criado (a escala usa o horário para achar horários sem ninguém).
 export function EventHoursForm({ eventId, date, start, end }: { eventId: string; date: string; start: string; end: string }) {
-  const [state, action, pending] = useActionState(setEventHours.bind(null, eventId), undefined);
+  const [state, action, pending] = useSafeActionState(setEventHours.bind(null, eventId), undefined);
   return (
     <ActionForm action={action} className="flex flex-wrap items-end gap-2">
       <Field label="Data" htmlFor={`date-${eventId}`} errors={state?.errors?.date}>
@@ -54,6 +55,7 @@ export function EventHoursForm({ eventId, date, start, end }: { eventId: string;
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "…" : state?.ok ? "Salvo" : "Salvar"}
       </Button>
+      {!state?.ok && !state?.errors && <FormMessage state={state} />}
     </ActionForm>
   );
 }

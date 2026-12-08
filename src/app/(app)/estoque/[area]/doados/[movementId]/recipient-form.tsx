@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input, Select } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -14,7 +14,7 @@ export function RecipientForm({
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   people: { id: string; label: string }[];
 }) {
-  const [state, action, pending] = useActionState(recipientAction, undefined);
+  const [state, action, pending] = useSafeActionState(recipientAction, undefined);
   const errors = state?.errors ?? {};
 
   return (

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SupportButton } from "@/components/support-button";
@@ -5,8 +6,8 @@ import { Separator } from "@/components/shadcn/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/shadcn/sidebar";
 import { hasArea, reportAreas, requireUser } from "@/lib/auth";
 import { AREAS } from "@/lib/constants";
-import { getActiveEvent } from "@/lib/data/events";
-import { formatDate } from "@/lib/text";
+import { getActiveEvent, listEventsOn } from "@/lib/data/events";
+import { eventLabel, formatDate, todayIso } from "@/lib/text";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -23,7 +24,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         </header>
         {/* Folga embaixo para o botão de WhatsApp não cobrir o fim da página. */}
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">
+          <Suspense>
+            <EventWarning />
+          </Suspense>
+          {children}
+        </main>
       </SidebarInset>
       <Suspense>
         <SupportLoader />
@@ -65,6 +71,47 @@ async function EventBadge() {
       </span>
     </span>
   );
+}
+
+// Tudo o que se lança (presença, entrega, atendimento, limites) vai para o evento ativo. Avisa quando
+// ele não bate com o dia: o evento de hoje não foi ativado (tudo iria para o de antes ou para nenhum)
+// ou o ativo já passou (normal só ao digitar as folhas de papel depois do dia).
+async function EventWarning() {
+  const user = await requireUser();
+  const today = todayIso();
+  const [active, todays] = await Promise.all([getActiveEvent(), listEventsOn(today)]);
+  if (active?.date === today) return null;
+
+  const fix = user.isAdmin ? (
+    <>
+      {" "}
+      <Link href="/eventos" className="font-semibold underline">
+        Ativar em Eventos
+      </Link>
+    </>
+  ) : (
+    " Avise a coordenação."
+  );
+
+  if (todays.length > 0) {
+    const where = active
+      ? `tudo o que for lançado vai para “${eventLabel(active.name)}” (${formatDate(active.date)})`
+      : "o que for lançado fica sem evento e as entregas ficam sem limite";
+    return (
+      <p role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">
+        <strong>O evento de hoje (“{eventLabel(todays[0].name)}”) não está ativo:</strong> {where}.{fix}
+      </p>
+    );
+  }
+  if (active && active.date < today) {
+    return (
+      <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        O evento ativo é de {formatDate(active.date)} (“{eventLabel(active.name)}”): o que for lançado agora conta
+        para ele.
+      </p>
+    );
+  }
+  return null;
 }
 
 // WhatsApp de quem recebe as dúvidas: SUPPORT_WHATSAPP no ambiente (só dígitos, com 55 e DDD).

@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Importação de planilha: arquivo de até 2 MB mais a sobra do multipart.
     serverActions: { bodySizeLimit: "3mb" },
+    // Wi-Fi da igreja / sinal fraco no pátio: se a internet cair ao salvar, a action fica esperando
+    // e é reenviada sozinha quando a conexão volta (só quando o pedido nem chegou ao servidor).
+    // O formulário não se perde. Aviso na tela: OfflineBanner.
+    useOffline: true,
   },
   turbopack: {
     rules: {

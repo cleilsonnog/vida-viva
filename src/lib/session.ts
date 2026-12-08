@@ -3,8 +3,9 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME = "vv_session";
-// Um turno de trabalho de um dia de ação.
-const SESSION_HOURS = 12;
+// O dia de ação inteiro, de quem entra cedo (ou na véspera, para testar) até o fim da tarde. Com 12 h,
+// a sessão vencia no meio do evento e o voluntário perdia o que estava digitando ao salvar.
+const SESSION_HOURS = 18;
 
 // `v` = users.session_version no login. Trocar/resetar a senha (ou "sair de todos os aparelhos")
 // sobe a versão e derruba os cookies antigos, que de outro modo valeriam até expirar.

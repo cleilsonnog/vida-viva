@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import type { UserFormState } from "../voluntarios/actions";
@@ -14,7 +15,7 @@ export function AddMemberForm({
   action: (state: UserFormState, formData: FormData) => Promise<UserFormState>;
   areaLabel: string;
 }) {
-  const [state, action, pending] = useActionState(addAction, undefined);
+  const [state, action, pending] = useSafeActionState(addAction, undefined);
   const formRef = useRef<HTMLFormElement>(null);
   const e = state?.errors ?? {};
 

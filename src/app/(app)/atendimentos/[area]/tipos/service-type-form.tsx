@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -10,7 +11,7 @@ export function ServiceTypeForm({
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
 }) {
-  const [state, action, pending] = useActionState(typeAction, undefined);
+  const [state, action, pending] = useSafeActionState(typeAction, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

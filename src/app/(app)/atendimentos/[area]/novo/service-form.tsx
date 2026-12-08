@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SocialFields, type SocialValues } from "@/components/social-fields";
 import { Button, Card, Field, FormMessage, Select, Textarea } from "@/components/ui";
@@ -22,7 +23,7 @@ export function ServiceForm({
   // Só no Espaço Social: inscrição em aberto no programa de cestas (rótulo do status), se houver.
   basketStatus?: string | null;
 }) {
-  const [state, action, pending] = useActionState(serviceAction, undefined);
+  const [state, action, pending] = useSafeActionState(serviceAction, undefined);
   // Família de uma pessoa só: já vem escolhida.
   const [personId, setPersonId] = useState(people.length === 1 ? people[0].id : "");
   const [typeId, setTypeId] = useState(types.length === 1 ? types[0].id : "");

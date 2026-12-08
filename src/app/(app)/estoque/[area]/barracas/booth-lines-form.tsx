@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, FormMessage, Input } from "@/components/ui";
 import { normalizeName } from "@/lib/text";
@@ -27,7 +28,7 @@ export function BoothLinesForm({
   submitLabel: string;
   fillAllLabel?: string; // devolução: "Voltou tudo"
 }) {
-  const [state, action, pending] = useActionState(linesAction, undefined);
+  const [state, action, pending] = useSafeActionState(linesAction, undefined);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState("");
   const e = state?.errors ?? {};

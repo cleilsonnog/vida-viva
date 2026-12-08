@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
 import { FOLLOW_UP_LABELS } from "@/lib/constants";
@@ -8,7 +9,7 @@ import { todayIso } from "@/lib/text";
 import { addFollowUp } from "../actions";
 
 export function FollowUpForm({ familyId }: { familyId: string }) {
-  const [state, action, pending] = useActionState(addFollowUp.bind(null, familyId), undefined);
+  const [state, action, pending] = useSafeActionState(addFollowUp.bind(null, familyId), undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   // Limpa o formulário só quando salvou com sucesso.

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
@@ -40,7 +41,7 @@ const memberRelationships = Object.fromEntries(
 // Mesma ficha do cadastro completo: contato, endereço e todas as pessoas da casa numa tela só.
 // Incluir ou remover pessoa continua na ficha. Os campos só ficam obrigatórios ao marcar "cadastro completo".
 export function FamilyForm({ family, people }: { family: Family; people: Person[] }) {
-  const [state, action, pending] = useActionState(updateFamily.bind(null, family.id), undefined);
+  const [state, action, pending] = useSafeActionState(updateFamily.bind(null, family.id), undefined);
   const [completing, setCompleting] = useState(false);
   const e = state?.errors ?? {};
 

@@ -14,8 +14,10 @@ export type RateLimit = { limit: number; windowSeconds: number };
 export const LIMITS = {
   // Erros de login por e-mail: protege a senha de cada conta (inclusive a temporária).
   loginEmail: { limit: 5, windowSeconds: 15 * 60 },
-  // Erros de login por IP: no dia, muitos voluntários dividem o Wi-Fi da igreja; por isso é folgado.
-  loginIp: { limit: 30, windowSeconds: 15 * 60 },
+  // Erros de login por IP: no dia, ~40 voluntários saem pelo mesmo IP do Wi-Fi da igreja e, na abertura,
+  // erram senha temporária e login. Com 30, os erros de todos somados travavam o login de todo mundo
+  // por 15 min. A força bruta já é contida pelo limite por e-mail e pelo firewall da Vercel (60/min por IP).
+  loginIp: { limit: 150, windowSeconds: 15 * 60 },
   // Senha atual errada em "Alterar minha senha".
   passwordCheck: { limit: 5, windowSeconds: 15 * 60 },
   // Operações pesadas por usuário.

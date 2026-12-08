@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input, Select } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -12,7 +13,7 @@ export function RuleForm({
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   categories: Record<string, string>;
 }) {
-  const [state, action, pending] = useActionState(ruleAction, undefined);
+  const [state, action, pending] = useSafeActionState(ruleAction, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

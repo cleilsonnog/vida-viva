@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
@@ -38,7 +38,7 @@ export function PersonForm({
   lockedCpf?: string;
   lockedRg?: string;
 }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useSafeActionState(
     savePerson.bind(null, familyId, person?.id ?? null),
     undefined,
   );

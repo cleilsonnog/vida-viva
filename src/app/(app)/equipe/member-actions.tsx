@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { Button, FormMessage } from "@/components/ui";
 import type { UserFormState } from "../voluntarios/actions";
 import { TempPassword } from "../voluntarios/temp-password";
@@ -15,7 +15,7 @@ export function MemberActions({
   resetAction?: () => Promise<UserFormState>;
   removeAction?: () => Promise<void>;
 }) {
-  const [state, reset, resetting] = useActionState(async () => (resetAction ? resetAction() : undefined), undefined);
+  const [state, reset, resetting] = useSafeActionState(async () => (resetAction ? resetAction() : undefined), undefined);
 
   return (
     <div className="space-y-2">

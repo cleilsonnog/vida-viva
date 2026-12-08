@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input, Select } from "@/components/ui";
 import type { FormState } from "@/lib/validations";
@@ -22,7 +23,7 @@ export function AdjustmentForm({
   // Descarte e correção de contagem são do coordenador.
   canAdjust: boolean;
 }) {
-  const [state, action, pending] = useActionState(adjustAction, undefined);
+  const [state, action, pending] = useSafeActionState(adjustAction, undefined);
   const [type, setType] = useState<Type>("SAIDA_DOACAO");
   const formRef = useRef<HTMLFormElement>(null);
   const errors = state?.errors ?? {};

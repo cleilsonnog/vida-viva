@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, Field, FormMessage, Input } from "@/components/ui";
 import { describeVariant } from "@/lib/constants";
@@ -17,8 +17,8 @@ export function ImportForm({
   confirmAction: (state: FormState, formData: FormData) => Promise<FormState>;
   today: string;
 }) {
-  const [state, preview, reading] = useActionState(previewAction, undefined);
-  const [confirmState, confirm, saving] = useActionState(confirmAction, undefined);
+  const [state, preview, reading] = useSafeActionState(previewAction, undefined);
+  const [confirmState, confirm, saving] = useSafeActionState(confirmAction, undefined);
   const errors = state?.errors ?? {};
   const p = state?.preview;
   const total = p?.lines.reduce((s, l) => s + l.quantity, 0) ?? 0;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { AREA_LABELS, AREA_ROLE_LABELS, AREAS, type Area, type AreaRole } from "@/lib/constants";
@@ -25,7 +25,7 @@ export function UserForm({
   action: (state: UserFormState, formData: FormData) => Promise<UserFormState>;
   user?: User;
 }) {
-  const [state, action, pending] = useActionState(serverAction, undefined);
+  const [state, action, pending] = useSafeActionState(serverAction, undefined);
   const e = state?.errors ?? {};
   const roleIn = (area: Area) => user?.areas.find((a) => a.area === area)?.role ?? "";
 

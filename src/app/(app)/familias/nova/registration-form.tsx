@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
@@ -20,7 +21,7 @@ let nextKey = 0;
 // Os campos do modo completo ficam só escondidos (não desmontados): trocar de modo não apaga o que já
 // foi digitado. No rápido, a action descarta esses campos.
 export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
-  const [state, action, pending] = useActionState(registerFamily, undefined);
+  const [state, action, pending] = useSafeActionState(registerFamily, undefined);
   const [members, setMembers] = useState<number[]>([]);
   const [mode, setMode] = useState<Mode>("RAPIDO");
   const complete = canComplete && mode === "COMPLETO";

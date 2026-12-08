@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useEffect, useId, useRef } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Field, FormMessage, Input, Select } from "@/components/ui";
 import { SIZE_TYPE_LABELS } from "@/lib/constants";
@@ -11,7 +12,7 @@ export function CategoryForm({
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
 }) {
-  const [state, action, pending] = useActionState(categoryAction, undefined);
+  const [state, action, pending] = useSafeActionState(categoryAction, undefined);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -49,8 +50,8 @@ export function CategoryEdit({
   name: string;
   sizeType: keyof typeof SIZE_TYPE_LABELS;
 }) {
-  const [state, action, pending] = useActionState(updateAction, undefined);
-  const [deleteState, remove, deleting] = useActionState(async () => deleteAction!(), undefined);
+  const [state, action, pending] = useSafeActionState(updateAction, undefined);
+  const [deleteState, remove, deleting] = useSafeActionState(async () => deleteAction!(), undefined);
   const uid = useId();
 
   return (

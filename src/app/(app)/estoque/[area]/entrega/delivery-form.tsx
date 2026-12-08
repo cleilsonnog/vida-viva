@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useSafeActionState } from "@/hooks/use-safe-action-state";
+import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, Field, FormMessage, Input } from "@/components/ui";
 import { normalizeName } from "@/lib/text";
@@ -26,7 +27,7 @@ export function DeliveryForm({
   // Motivos conhecidos antes de enviar (cesta sem inscrição ativa).
   blocked?: string[];
 }) {
-  const [state, action, pending] = useActionState(deliveryAction, undefined);
+  const [state, action, pending] = useSafeActionState(deliveryAction, undefined);
   const [personId, setPersonId] = useState("");
   // A cesta costuma ter uma variante só: já entra no carrinho.
   const [cart, setCart] = useState<Map<string, number>>(
