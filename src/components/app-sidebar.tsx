@@ -13,6 +13,7 @@ import {
   MessageSquareHeart,
   LogOut,
   MonitorSmartphone,
+  Printer,
   Puzzle,
   Scale,
   Scissors,
@@ -172,6 +173,8 @@ export function AppSidebar({ user }: { user: SidebarUser }) {
     { label: "Famílias", href: "/familias", icon: Users },
     ...(user.areas.length > 0 || user.isAdmin ? [{ label: "Escala", href: "/escala", icon: CalendarCheck }] : []),
     { label: "Pesquisa", href: "/pesquisa", icon: MessageSquareHeart },
+    // Plano C do dia de ação: folhas em branco para anotar se o sistema cair.
+    { label: "Folhas de papel", href: "/folhas", icon: Printer },
     // Coordenador inclui os voluntários da própria área (admin também, em qualquer área).
     ...(user.areas.some((a) => a.role === "COORDENADOR") ? [{ label: "Minha equipe", href: "/equipe", icon: UserPlus }] : []),
     ...(user.canSeeReports ? [{ label: "Relatórios", href: "/relatorios", icon: ChartColumn }] : []),

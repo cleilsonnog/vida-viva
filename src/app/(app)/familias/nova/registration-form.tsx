@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
-import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
+import { CONSENT_TEXT, GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { registerFamily } from "../actions";
@@ -15,6 +15,8 @@ const memberRelationships = Object.fromEntries(
 );
 
 type Mode = "RAPIDO" | "COMPLETO";
+
+const [consentBefore, consentAfter] = CONSENT_TEXT.split("autoriza");
 
 let nextKey = 0;
 
@@ -187,9 +189,9 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
         <label className="flex items-start gap-3">
           <input type="checkbox" name="consent" className="mt-1 size-5 accent-brand-700" required />
           <span className="text-sm text-stone-700">
-            Li para a pessoa e ela <strong>autoriza</strong> a Igreja Semeando Família a guardar estes
-            dados para organizar as doações e o acompanhamento social do projeto Vida Viva. Os dados
-            não são compartilhados com terceiros e podem ser apagados a pedido.
+            {consentBefore}
+            <strong>autoriza</strong>
+            {consentAfter}
           </span>
         </label>
         {errors.consent && <p className="text-sm text-red-700">{errors.consent[0]}</p>}

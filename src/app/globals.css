@@ -127,3 +127,10 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Impressão com "gráficos de fundo" ligado: sem o fundo esverdeado da tela nas sobras da folha. */
+@media print {
+  body {
+    background: white;
+  }
+}

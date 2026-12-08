@@ -116,6 +116,9 @@ export const FOLLOW_UP_LABELS: Record<(typeof FOLLOW_UP_TYPES)[number], string> 
 
 // Versão do termo de consentimento (LGPD). Mude quando o texto mudar.
 export const CONSENT_VERSION = "2026-11-v1";
+// O termo lido para a família: o mesmo no cadastro da tela e na ficha de papel.
+export const CONSENT_TEXT =
+  "Li para a pessoa e ela autoriza a Igreja Semeando Família a guardar estes dados para organizar as doações e o acompanhamento social do projeto Vida Viva. Os dados não são compartilhados com terceiros e podem ser apagados a pedido.";
 
 // Estoque: as áreas que têm itens para entregar. A URL usa o nome em minúsculas.
 export const STOCK_AREAS = ["ROUPAS", "KIDS", "CESTAS"] as const;
