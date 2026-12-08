@@ -219,11 +219,6 @@ function RegistrationSheet({ eventLine }: { eventLine: string }) {
           <Line label="CPF" />
           <Line label="RG" />
         </div>
-        <div className="grid grid-cols-3 gap-x-4">
-          <Line label="Camisa" />
-          <Line label="Calça" />
-          <Line label="Calçado" />
-        </div>
       </div>
 
       <h2 className="mt-2 text-[13px] font-bold">Endereço</h2>
@@ -279,7 +274,8 @@ function RegistrationSheet({ eventLine }: { eventLine: string }) {
   );
 }
 
-// Duas linhas por pessoa: dados principais e, embaixo, documentos e tamanhos (só no cadastro completo).
+// Duas linhas por pessoa: dados principais e, embaixo, os documentos (só no cadastro completo).
+// Sem tamanhos (camisa, calça, calçado) na folha desde 08/12/2026: no papel, ficam de fora.
 function PersonRows({ n }: { n: number }) {
   const cell = "border border-stone-500 px-1";
   return (
@@ -302,12 +298,9 @@ function PersonRows({ n }: { n: number }) {
       </tr>
       <tr className="h-[7.5mm] text-[9.5px] text-stone-500">
         <td colSpan={4} className={`${cell} align-top`}>
-          <div className="grid grid-cols-[1.3fr_1.1fr_0.7fr_0.7fr_0.7fr]">
+          <div className="grid grid-cols-2">
             <span>CPF</span>
             <span>RG</span>
-            <span>Camisa</span>
-            <span>Calça</span>
-            <span>Calçado</span>
           </div>
         </td>
       </tr>
