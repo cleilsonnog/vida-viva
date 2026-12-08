@@ -95,6 +95,16 @@ Nunca envie o `.env` para o repositório.
 Os comandos com final `:neon` (`db:migrate:neon`, `db:seed:neon`, `db:backup:neon`) leem apenas o arquivo
 `.env.neon`, com a URL **direta** da Neon (sem `-pooler`), e servem para o banco de produção.
 
+### Backup automático
+
+`scripts/backup-auto-instalar.sh` agenda o backup da produção no computador de quem administra (timer do systemd,
+sem sudo): todo dia às 07:00 e às 22:00 e, se o computador estiver desligado no horário, assim que ele voltar. O
+registro fica em `backups/auto.log` e aparece um aviso na tela quando termina ou falha. Para desligar:
+`scripts/backup-auto-instalar.sh --remover`.
+
+O backup precisa do `pg_dump` 18 ou mais novo. Sem ele, o script liga o Docker Desktop, usa a imagem `postgres:18`
+e desliga o Docker no fim.
+
 ## Organização do código
 
 ```
