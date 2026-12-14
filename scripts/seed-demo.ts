@@ -424,6 +424,8 @@ async function populate() {
       consentAt: at(regDate),
       consentVersion: "2026-11-v1",
       consentCollectedBy: U.joana,
+      // Algumas famílias de membros da igreja (sem sorteio, para não mudar o resto da demo).
+      ...(f % 6 === 0 && { churchMemberAt: at(regDate), churchMemberBy: U.joana }),
       firstEventId: firstEvent === "oct" ? oct.id : nov.id,
       createdBy: pick(areaUsers.CADASTRO),
       createdAt: at(regDate),

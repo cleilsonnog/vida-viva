@@ -132,7 +132,7 @@ export function Badge({
   tone = "stone",
   children,
 }: {
-  tone?: "stone" | "emerald" | "amber" | "red";
+  tone?: "stone" | "emerald" | "amber" | "red" | "sky";
   children: ReactNode;
 }) {
   const tones = {
@@ -140,6 +140,7 @@ export function Badge({
     emerald: "bg-brand-100 text-brand-800",
     amber: "bg-amber-100 text-amber-800",
     red: "bg-red-100 text-red-800",
+    sky: "bg-sky-100 text-sky-800",
   };
   return (
     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>

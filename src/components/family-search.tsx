@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button, Input } from "@/components/ui";
+import { Badge, Button, Input } from "@/components/ui";
 import { searchFamilies } from "@/lib/data/families";
 
 // Busca de família usada na entrega e na doação avulsa. O link leva `familia=<id>`.
@@ -30,7 +30,10 @@ export async function FamilySearch({ q, href }: { q: string; href: (familyId: st
           {results.map((f) => (
             <li key={f.id}>
               <Link href={href(f.id)} className="block px-4 py-3 hover:bg-stone-50">
-                <p className="font-medium">{f.responsibleName ?? "Sem responsável"}</p>
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {f.responsibleName ?? "Sem responsável"}
+                  {f.churchMember && <Badge tone="sky">Membro</Badge>}
+                </p>
                 <p className="text-sm text-stone-600">
                   Ficha nº {f.code} · {f.members} {f.members === 1 ? "pessoa" : "pessoas"}
                   {f.neighborhood && ` · ${f.neighborhood}`}

@@ -14,7 +14,11 @@ export type FamilySummary = {
   members: number;
   // Alguém da casa tem "CONFERIR:" na anotação (ex.: importação da planilha de 2024).
   needsCheck: boolean;
+  // Membro da igreja (sem a marca = visitante): selo para quem atende.
+  churchMember: boolean;
 };
+
+const CHURCH_MEMBER = sql<boolean>`${families.churchMemberAt} is not null`;
 
 const NEEDS_CHECK = sql<boolean>`coalesce(bool_or(${people.notes} like '%CONFERIR:%'), false)`;
 
@@ -56,6 +60,7 @@ export async function searchFamilies(q: string): Promise<FamilySummary[]> {
       responsibleName: sql<string | null>`max(${people.fullName}) filter (where ${people.isResponsible})`,
       members: count(people.id),
       needsCheck: NEEDS_CHECK,
+      churchMember: CHURCH_MEMBER,
     })
     .from(families)
     .leftJoin(people, eq(people.familyId, families.id))
@@ -94,6 +99,7 @@ export async function listEventFamilies(eventId: string, opts: { q: string; only
         responsibleName: sql<string | null>`max(${people.fullName}) filter (where ${people.isResponsible})`,
         members: count(people.id),
         needsCheck: NEEDS_CHECK,
+        churchMember: CHURCH_MEMBER,
       })
       .from(families)
       .leftJoin(people, eq(people.familyId, families.id))

@@ -141,6 +141,13 @@
       "when": 1796083698521,
       "tag": "0019_bebe_13_18m",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797290886491,
+      "tag": "0020_membro_igreja",
+      "breakpoints": true
     }
   ]
 }

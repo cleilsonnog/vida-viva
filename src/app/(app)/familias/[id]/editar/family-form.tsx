@@ -3,6 +3,7 @@
 import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { ChurchMemberField } from "@/components/church-member-field";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatCpf } from "@/lib/text";
@@ -18,6 +19,7 @@ type Family = {
   neighborhood: string | null;
   city: string | null;
   reference: string | null;
+  churchMember: boolean;
 };
 
 type Person = {
@@ -128,6 +130,10 @@ export function FamilyForm({ family, people }: { family: Family; people: Person[
           );
         })}
       </section>
+
+      <Card className="space-y-3">
+        <ChurchMemberField defaultChecked={family.churchMember} />
+      </Card>
 
       {family.status === "RAPIDO" && (
         <label className="flex items-start gap-3 rounded-lg bg-white p-3 text-sm">

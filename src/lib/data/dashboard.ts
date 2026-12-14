@@ -20,6 +20,8 @@ import { eventLabel, todayIso } from "../text";
 
 const local = (col: unknown) => sql`(${col} at time zone 'America/Sao_Paulo')`;
 const none = sql`false`;
+// Membro da igreja (sem a marca = visitante): o painel mostra os dois separados.
+const member = sql`${families.churchMemberAt} is not null`;
 
 export async function getTiles(areas: StockArea[], eventId: string | null) {
   const today = todayIso();
@@ -29,15 +31,24 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
   // Presença no evento ativo (todas as áreas): famílias e pessoas informadas.
   const [served] = eventId
     ? await db
-        .select({ n: count(), people: sql<number>`coalesce(sum(${attendances.peopleCount}), 0)::int` })
+        .select({
+          n: count(),
+          people: sql<number>`coalesce(sum(${attendances.peopleCount}), 0)::int`,
+          members: sql<number>`count(*) filter (where ${member})::int`,
+        })
         .from(attendances)
+        .innerJoin(families, eq(families.id, attendances.familyId))
         .where(eq(attendances.eventId, eventId))
-    : [{ n: 0, people: 0 }];
+    : [{ n: 0, people: 0, members: 0 }];
 
   const [deliveredToday] = await db
-    .select({ n: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int` })
+    .select({
+      n: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int`,
+      members: sql<number>`coalesce(sum(${distributionLines.quantity}) filter (where ${member}), 0)::int`,
+    })
     .from(distributionLines)
     .innerJoin(distributions, eq(distributions.id, distributionLines.distributionId))
+    .innerJoin(families, eq(families.id, distributions.familyId))
     .where(and(inAreas, sql`${local(distributions.createdAt)}::date = ${today}`));
 
   const [donatedMonth] = areas.length
@@ -76,7 +87,16 @@ export async function getTiles(areas: StockArea[], eventId: string | null) {
     baskets = { delivered: d.n, enrolled: e.n };
   }
 
-  return { served: served.n, servedPeople: served.people, deliveredToday: deliveredToday.n, donatedMonth: donatedMonth.n, inStock: inStock.n, baskets };
+  return {
+    served: served.n,
+    servedPeople: served.people,
+    servedMembers: served.members,
+    deliveredToday: deliveredToday.n,
+    deliveredTodayMembers: deliveredToday.members,
+    donatedMonth: donatedMonth.n,
+    inStock: inStock.n,
+    baskets,
+  };
 }
 
 // Semanas (segunda a domingo) das últimas N, inclusive a atual, como "AAAA-MM-DD" da segunda.

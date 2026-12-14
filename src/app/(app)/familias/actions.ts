@@ -122,6 +122,8 @@ export async function registerFamily(
           consentAt: new Date(),
           consentVersion: CONSENT_VERSION,
           consentCollectedBy: user.id,
+          // Membro da igreja: só a equipe de Cadastro marca (dado sensível).
+          ...(input.churchMember && hasArea(user, "CADASTRO") && { churchMemberAt: new Date(), churchMemberBy: user.id }),
           firstEventId: event?.id,
           createdBy: user.id,
         })
@@ -144,7 +146,13 @@ export async function registerFamily(
       ]);
 
       await audit(
-        { userId: user.id, action: "CREATE", entity: "family", entityId: family.id, details: { quick: !complete } },
+        {
+          userId: user.id,
+          action: "CREATE",
+          entity: "family",
+          entityId: family.id,
+          details: { quick: !complete, ...(input.churchMember && hasArea(user, "CADASTRO") && { churchMember: true }) },
+        },
         tx,
       );
       // Depois das pessoas: família de uma pessoa só já entra com 1 presente.
@@ -184,7 +192,7 @@ export async function updateFamily(
   if (!parsed.success) return { errors: fieldErrors(parsed.error), message: "Confira os campos destacados." };
 
   // Só dados de cadastro: a situação social é do Acompanhamento e do Social (updateSocialSituation).
-  const { phone, street, number, neighborhood, city, reference, markComplete, people: edited } = parsed.data;
+  const { phone, street, number, neighborhood, city, reference, markComplete, churchMember, people: edited } = parsed.data;
 
   // CPF repetido na própria ficha ou já usado em outra família (o banco também barra, mas assim o erro cai no campo).
   const seen = new Map<string, number>();
@@ -205,12 +213,27 @@ export async function updateFamily(
 
   try {
     await db.transaction(async (tx) => {
-      const updated = await tx
+      // Membro da igreja: grava quem marcou e quando só quando muda (desmarcar volta a ser visitante).
+      const [before] = await tx
+        .select({ churchMemberAt: families.churchMemberAt })
+        .from(families)
+        .where(eq(families.id, familyId));
+      if (!before) return;
+      const memberChanged = churchMember !== !!before.churchMemberAt;
+      await tx
         .update(families)
-        .set({ phone, street, number, neighborhood, city, reference, ...(markComplete && { status: "COMPLETO" as const }) })
-        .where(eq(families.id, familyId))
-        .returning({ id: families.id });
-      if (!updated.length) return;
+        .set({
+          phone,
+          street,
+          number,
+          neighborhood,
+          city,
+          reference,
+          ...(markComplete && { status: "COMPLETO" as const }),
+          ...(memberChanged &&
+            (churchMember ? { churchMemberAt: new Date(), churchMemberBy: user.id } : { churchMemberAt: null, churchMemberBy: null })),
+        })
+        .where(eq(families.id, familyId));
       // Só pessoas desta família (o id vem do navegador). Anotações não estão no formulário: ficam como estão.
       const current = await tx
         .select({ id: people.id, isResponsible: people.isResponsible })
@@ -230,7 +253,16 @@ export async function updateFamily(
           })
           .where(and(eq(people.id, id), eq(people.familyId, familyId)));
       }
-      await audit({ userId: user.id, action: "UPDATE", entity: "family", entityId: familyId, details: { people: edited.length } }, tx);
+      await audit(
+        {
+          userId: user.id,
+          action: "UPDATE",
+          entity: "family",
+          entityId: familyId,
+          details: { people: edited.length, ...(memberChanged && { churchMember }) },
+        },
+        tx,
+      );
     });
   } catch (error) {
     if (isUniqueViolation(error, "people_cpf_unique")) return { message: CPF_TAKEN };
@@ -480,6 +512,8 @@ export async function anonymizeFamily(familyId: string, _state: FormState, formD
         consentAt: null,
         consentVersion: null,
         consentCollectedBy: null,
+        churchMemberAt: null,
+        churchMemberBy: null,
         anonymizedAt: new Date(),
         anonymizedBy: admin.id,
       })

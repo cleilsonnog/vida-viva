@@ -241,9 +241,12 @@ async function Tiles({
         value={eventId ? fmt(t.served) : "—"}
         hint={
           eventId
-            ? t.servedPeople
-              ? `${fmt(t.servedPeople)} pessoas informadas`
-              : "no evento ativo"
+            ? [
+                t.servedMembers ? `${fmt(t.served - t.servedMembers)} visitantes · ${fmt(t.servedMembers)} membros` : null,
+                t.servedPeople ? `${fmt(t.servedPeople)} pessoas informadas` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "no evento ativo"
             : "sem evento ativo"
         }
         icon={Users}
@@ -252,7 +255,7 @@ async function Tiles({
       <Tile
         label="Entregues hoje"
         value={fmt(t.deliveredToday)}
-        hint="itens"
+        hint={t.deliveredTodayMembers ? `itens · ${fmt(t.deliveredTodayMembers)} para membros` : "itens"}
         icon={PackageCheck}
         color="var(--color-area-roupas)"
       />

@@ -136,6 +136,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/familias">[
                   <span className="truncate">{f.responsibleName ?? "Sem responsável"}</span>
                   {f.status === "RAPIDO" && <Badge tone="amber">Ficha incompleta</Badge>}
                   {f.needsCheck && <Badge tone="red">Conferir</Badge>}
+                  {f.churchMember && <Badge tone="sky">Membro</Badge>}
                 </p>
                 <p className="text-sm text-stone-600">
                   Ficha nº {f.code} · {f.members} {f.members === 1 ? "pessoa" : "pessoas"}

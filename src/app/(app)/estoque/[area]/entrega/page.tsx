@@ -128,7 +128,10 @@ async function FamilyDelivery({
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-stone-500">Ficha nº {family.code}</p>
-          <p className="text-lg font-medium">{responsible?.fullName ?? "Família sem responsável"}</p>
+          <p className="flex flex-wrap items-center gap-2 text-lg font-medium">
+            {responsible?.fullName ?? "Família sem responsável"}
+            {family.churchMemberAt && <Badge tone="sky">Membro da igreja</Badge>}
+          </p>
         </div>
         <div className="flex gap-4 text-sm">
           {!perPerson && (

@@ -173,6 +173,8 @@ export const registrationSchema = z.object({
   reference: optionalText(200),
   // Situação social não entra no cadastro: é do Acompanhamento e do Espaço Social.
   consent: z.literal(true, { error: "É preciso registrar o consentimento" }),
+  // Membro da igreja: só a equipe de Cadastro marca (a action ignora para os outros).
+  churchMember: checkbox,
   members: z.array(registrationMemberSchema).max(20, "Máximo de 20 membros"),
 })
   // Cadastro completo: endereço obrigatório (só o ponto de referência é opcional).
@@ -212,6 +214,7 @@ export const familySchema = z
     city: optionalText(80),
     reference: optionalText(200),
     markComplete: checkbox,
+    churchMember: checkbox,
     people: z.array(familyPersonSchema).max(30).default([]),
   })
   .superRefine((v, ctx) => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { attendances, events, families } from "@/db/schema";
 
@@ -26,7 +26,8 @@ export async function listFamilyAttendances(familyId: string) {
 }
 
 // Resumo do evento: famílias, pessoas informadas, novas × que voltaram, por onde chegaram.
-export async function getAttendanceSummary(eventId: string) {
+// `filter`: recorte extra das presenças (ex.: só membros ou só visitantes, nos relatórios).
+export async function getAttendanceSummary(eventId: string, filter?: SQL) {
   const [totals] = await db
     .select({
       families: count(),
@@ -36,11 +37,11 @@ export async function getAttendanceSummary(eventId: string) {
     })
     .from(attendances)
     .innerJoin(families, eq(families.id, attendances.familyId))
-    .where(eq(attendances.eventId, eventId));
+    .where(and(eq(attendances.eventId, eventId), filter));
   const byVia = await db
     .select({ via: attendances.via, n: count() })
     .from(attendances)
-    .where(eq(attendances.eventId, eventId))
+    .where(and(eq(attendances.eventId, eventId), filter))
     .groupBy(attendances.via)
     .orderBy(asc(attendances.via));
   return { ...totals, returning: totals.families - totals.newFamilies, byVia };

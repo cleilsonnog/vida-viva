@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Button, ButtonLink, Card, Field, Input, Loading, PageHeader, Select } from "@/components/ui";
 import { requireReports } from "@/lib/auth";
+import { REPORT_PUBLICS } from "@/lib/constants";
 import { REPORT_TYPES, resolveReport, type Report, type ReportParams, type ReportType } from "@/lib/reports";
 import { formatDate } from "@/lib/text";
 
@@ -32,7 +33,10 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
     ...(data.to && { ate: data.to }),
     ...("eventId" in data && data.eventId && { evento: data.eventId }),
     ...(filters.sem && { sem: filters.sem }),
+    ...(filters.publico && Object.hasOwn(REPORT_PUBLICS, filters.publico) && { publico: filters.publico }),
   });
+  // Membros da igreja × visitantes: estoque e pesquisa (anônima) não têm família.
+  const hasPublic = type === "evento" || type === "periodo" || type === "familias";
 
   return (
     <div className="space-y-6">
@@ -99,6 +103,17 @@ async function ReportView({ params, searchParams }: PageProps<"/relatorios/[tipo
                   </label>
                 )}
               </>
+            )}
+            {hasPublic && (
+              <Field label="Público" htmlFor="publico" className="min-w-48">
+                <Select
+                  id="publico"
+                  name="publico"
+                  defaultValue={filters.publico ?? ""}
+                  placeholder="Todos (visitantes e membros)"
+                  options={REPORT_PUBLICS}
+                />
+              </Field>
             )}
             <Button type="submit">Ver</Button>
           </form>

@@ -120,6 +120,14 @@ export const CONSENT_VERSION = "2026-11-v1";
 export const CONSENT_TEXT =
   "Li para a pessoa e ela autoriza a Igreja Semeando Família a guardar estes dados para organizar as doações e o acompanhamento social do projeto Vida Viva. Os dados não são compartilhados com terceiros e podem ser apagados a pedido.";
 
+// Membro da igreja × visitante (dez/2026). Ser membro revela religião (dado sensível, LGPD): a marca só
+// vale com a declaração e a autorização da própria pessoa, lidas no cadastro.
+export const CHURCH_MEMBER_TEXT =
+  "A pessoa disse que é membro da Igreja Semeando Família e autoriza registrar isso. Serve só para separar membros e visitantes nos relatórios.";
+// Filtro "Público" dos relatórios (sem filtro = todos).
+export const REPORT_PUBLICS = { visitantes: "Só visitantes", membros: "Só membros" } as const;
+export type ReportPublic = keyof typeof REPORT_PUBLICS;
+
 // Estoque: as áreas que têm itens para entregar. A URL usa o nome em minúsculas.
 export const STOCK_AREAS = ["ROUPAS", "KIDS", "CESTAS"] as const;
 export type StockArea = (typeof STOCK_AREAS)[number];

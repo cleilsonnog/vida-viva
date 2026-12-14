@@ -4,6 +4,7 @@ import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import Link from "next/link";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { ChurchMemberField } from "@/components/church-member-field";
 import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { CONSENT_TEXT, GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatDate } from "@/lib/text";
@@ -196,6 +197,12 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
         </label>
         {errors.consent && <p className="text-sm text-red-700">{errors.consent[0]}</p>}
       </Card>
+
+      {canComplete && (
+        <Card className="space-y-3">
+          <ChurchMemberField />
+        </Card>
+      )}
 
       {state?.duplicates && state.duplicates.length > 0 && (
         <Card className="space-y-3 border-amber-300 bg-amber-50">

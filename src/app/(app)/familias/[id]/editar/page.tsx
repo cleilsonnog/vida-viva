@@ -54,6 +54,7 @@ async function EditFamily({ params }: { params: PageProps<"/familias/[id]/editar
           neighborhood: family.neighborhood,
           city: family.city,
           reference: family.reference,
+          churchMember: !!family.churchMemberAt,
         }}
       />
     </>

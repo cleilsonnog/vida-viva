@@ -75,6 +75,10 @@ export function describeAudit(e: Entry): string {
       ? `apagou os dados pessoais da ficha nº ${d.code} (pedido da família)`
       : `excluiu a ficha nº ${d.code} (cadastro por engano)`;
   }
+  if (e.entity === "family" && typeof d.churchMember === "boolean") {
+    if (e.action === "CREATE") return "cadastrou uma família (membro da igreja)";
+    if (e.action === "UPDATE") return d.churchMember ? "marcou uma ficha como membro da igreja" : "marcou uma ficha como visitante";
+  }
   if (e.entity === "family" && e.action === "IMPORT") {
     return `importou ${d.criadas ?? "?"} famílias da planilha ${d.arquivo ?? ""}${d.evento ? ` (${d.evento})` : ""}`;
   }

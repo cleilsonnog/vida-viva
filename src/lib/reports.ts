@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  attendances,
   categories,
   distributionLines,
   distributions,
@@ -21,8 +22,10 @@ import {
   describeVariant,
   audienceSections,
   groupByAudience,
+  REPORT_PUBLICS,
   SERVICE_AREAS,
   STOCK_AREAS,
+  type ReportPublic,
   type StockArea,
 } from "./constants";
 import { getAttendanceSummary } from "./data/attendance";
@@ -60,7 +63,7 @@ export function stockAreasFor(user: CurrentUser): StockArea[] {
 }
 
 // Atendimentos (Saúde, Jurídico, Espaço Beleza, Espaço Social) por área e serviço. Só contagens: a observação é sigilosa.
-async function servicesTable(user: CurrentUser, where: ReturnType<typeof sql>): Promise<{ table: ReportTable; total: number } | null> {
+async function servicesTable(user: CurrentUser, where: SQL | undefined): Promise<{ table: ReportTable; total: number } | null> {
   const allowed = reportAreas(user);
   const areas = SERVICE_AREAS.filter((a) => allowed.includes(a));
   if (!areas.length) return null;
@@ -94,6 +97,80 @@ export function canSeeFamilyReport(user: CurrentUser) {
   return isCoordinator(user, "ACOMPANHAMENTO");
 }
 
+// ---------------------------------------------------------------------------
+// Membros da igreja × visitantes (dez/2026): para não misturar os dois públicos nos relatórios.
+// Família sem a marca de membro é visitante. Só contagens (ser membro revela religião).
+
+// Só as famílias do público escolhido (sem público = todas). `familyCol` é a coluna family_id da tabela.
+function publicWhere(familyCol: AnyColumn, pub?: ReportPublic): SQL | undefined {
+  if (!pub) return undefined;
+  const members = pub === "membros" ? isNotNull(families.churchMemberAt) : isNull(families.churchMemberAt);
+  return inArray(familyCol, db.select({ id: families.id }).from(families).where(members));
+}
+const pubSuffix = (pub?: ReportPublic) => (pub ? ` · ${REPORT_PUBLICS[pub]}` : "");
+const IS_MEMBER = sql<boolean>`${families.churchMemberAt} is not null`;
+
+// Tabela "Visitantes × Membros": presenças (só no evento), famílias com entrega, itens e atendimentos.
+async function publicSplitTable(
+  user: CurrentUser,
+  where: { attendance?: SQL; distributions: SQL; services: SQL },
+): Promise<ReportTable> {
+  const allowed = reportAreas(user);
+  const stock = STOCK_AREAS.filter((a) => allowed.includes(a));
+  const svcAreas = SERVICE_AREAS.filter((a) => allowed.includes(a));
+  const [present, delivered, served] = await Promise.all([
+    where.attendance
+      ? db
+          .select({ member: IS_MEMBER, n: sql<number>`count(*)::int` })
+          .from(attendances)
+          .innerJoin(families, eq(families.id, attendances.familyId))
+          .where(where.attendance)
+          .groupBy(IS_MEMBER)
+      : null,
+    stock.length
+      ? db
+          .select({
+            member: IS_MEMBER,
+            families: sql<number>`count(distinct ${distributions.familyId})::int`,
+            items: sql<number>`coalesce(sum(${distributionLines.quantity}), 0)::int`,
+          })
+          .from(distributions)
+          .innerJoin(families, eq(families.id, distributions.familyId))
+          .leftJoin(distributionLines, eq(distributionLines.distributionId, distributions.id))
+          .where(and(inArray(distributions.area, stock), where.distributions))
+          .groupBy(IS_MEMBER)
+      : [],
+    svcAreas.length
+      ? db
+          .select({ member: IS_MEMBER, n: sql<number>`count(*)::int` })
+          .from(services)
+          .innerJoin(families, eq(families.id, services.familyId))
+          .where(and(inArray(services.area, svcAreas), where.services))
+          .groupBy(IS_MEMBER)
+      : null,
+  ]);
+  const rows: Cell[][] = [false, true].map((member) => [
+    member ? "Membros da igreja" : "Visitantes",
+    ...(present ? [present.find((r) => r.member === member)?.n ?? 0] : []),
+    delivered.find((r) => r.member === member)?.families ?? 0,
+    delivered.find((r) => r.member === member)?.items ?? 0,
+    ...(served ? [served.find((r) => r.member === member)?.n ?? 0] : []),
+  ]);
+  const columns = [
+    { label: "Público" },
+    ...(present ? [{ label: "Famílias presentes", numeric: true }] : []),
+    { label: "Famílias com entrega", numeric: true },
+    { label: "Itens entregues", numeric: true },
+    ...(served ? [{ label: "Atendimentos", numeric: true }] : []),
+  ];
+  return {
+    title: "Visitantes × Membros da igreja",
+    columns,
+    rows,
+    total: ["Total", ...columns.slice(1).map((_, i) => sum(rows, i + 1))],
+  };
+}
+
 const sum = (rows: Cell[][], col: number) => rows.reduce((s, r) => s + Number(r[col] || 0), 0);
 // Saídas são negativas no banco; no relatório aparecem positivas (e nunca "-0").
 const out = (n: number) => -n || 0;
@@ -108,11 +185,12 @@ export async function listReportEvents() {
   return db.query.events.findMany({ orderBy: desc(events.date), columns: { id: true, name: true, date: true, active: true } });
 }
 
-export async function buildEventReport(user: CurrentUser, eventId: string): Promise<Report | null> {
+export async function buildEventReport(user: CurrentUser, eventId: string, pub?: ReportPublic): Promise<Report | null> {
   const event = await db.query.events.findFirst({ where: eq(events.id, eventId) });
   if (!event) return null;
   const areas = stockAreasFor(user);
-  const inAreas = areas.length ? inArray(distributions.area, areas) : sql`false`;
+  // Com público escolhido, as entregas já vêm só das famílias dele.
+  const inAreas = and(areas.length ? inArray(distributions.area, areas) : sql`false`, publicWhere(distributions.familyId, pub));
 
   const [totals] = await db
     .select({
@@ -133,7 +211,7 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
   const [{ n: newFamilies }] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(families)
-    .where(eq(families.firstEventId, eventId));
+    .where(and(eq(families.firstEventId, eventId), publicWhere(families.id, pub)));
 
   const byArea = await db
     .select({
@@ -162,8 +240,9 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
     .groupBy(categories.area, categories.name)
     .orderBy(asc(categories.area), desc(sql`sum(${distributionLines.quantity})`));
 
-  // Entradas e outras saídas lançadas durante o evento.
-  const movements = areas.length
+  // Entradas e outras saídas lançadas durante o evento. São do estoque, não de uma família: com público
+  // escolhido ficam de fora (senão as doações recebidas pareceriam ser só de visitantes ou só de membros).
+  const movements = areas.length && !pub
     ? await db
         .select({
           area: categories.area,
@@ -186,27 +265,40 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
       r?.families ?? 0,
       a === "CESTAS" ? "—" : (r?.people ?? 0),
       r?.items ?? 0,
-      mov(a, "ENTRADA_DOACAO", "ENTRADA_COMPRA"),
-      out(mov(a, "SAIDA_BARRACA", "DEVOLUCAO_BARRACA")),
-      out(mov(a, "SAIDA_DOACAO")),
-      out(mov(a, "DESCARTE")),
+      ...(pub
+        ? []
+        : [
+            mov(a, "ENTRADA_DOACAO", "ENTRADA_COMPRA"),
+            out(mov(a, "SAIDA_BARRACA", "DEVOLUCAO_BARRACA")),
+            out(mov(a, "SAIDA_DOACAO")),
+            out(mov(a, "DESCARTE")),
+          ]),
     ];
   });
+  const areaTotals = pub ? [3] : [3, 4, 5, 6, 7];
 
-  // Barracas do Kids: brindes distribuídos (saiu − voltou) e o contador de crianças.
-  const boothRows = areas.includes("KIDS")
+  // Barracas do Kids: brindes distribuídos (saiu − voltou) e o contador de crianças. Sem família: só no "todos".
+  const boothRows = areas.includes("KIDS") && !pub
     ? (await getBoothSummary("KIDS", eventId)).filter((b) => b.sent > 0 || b.children > 0)
     : [];
   const boothTable: Cell[][] = boothRows.map((b) => [b.name, b.sent, b.back, b.given, b.children]);
 
   // Presença (check-in): todas as áreas juntas, só números.
-  const att = await getAttendanceSummary(eventId);
+  const att = await getAttendanceSummary(eventId, publicWhere(attendances.familyId, pub));
 
-  const svc = await servicesTable(user, sql`${services.eventId} = ${eventId}`);
+  const svc = await servicesTable(user, and(eq(services.eventId, eventId), publicWhere(services.familyId, pub)));
+
+  const split = pub
+    ? null
+    : await publicSplitTable(user, {
+        attendance: eq(attendances.eventId, eventId),
+        distributions: eq(distributions.eventId, eventId),
+        services: eq(services.eventId, eventId),
+      });
 
   return {
     title: event.name,
-    subtitle: `Evento de ${formatDate(event.date)}`,
+    subtitle: `Evento de ${formatDate(event.date)}${pubSuffix(pub)}`,
     tiles: [
       { label: "Famílias presentes", value: att.families },
       { label: "Pessoas presentes (informado)", value: att.people },
@@ -235,6 +327,7 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
           ...att.byVia.map((v): Cell[] => [`Presença marcada por: ${ATTENDANCE_VIA_LABELS[v.via] ?? v.via}`, v.n]),
         ],
       },
+      ...(split ? [split] : []),
       ...(svc ? [svc.table] : []),
       ...(boothRows.length
         ? [
@@ -259,13 +352,17 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
           { label: "Famílias", numeric: true },
           { label: "Pessoas", numeric: true },
           { label: "Itens entregues", numeric: true },
-          { label: "Doações recebidas", numeric: true },
-          { label: "Brindes nas barracas", numeric: true },
-          { label: "Doado avulso", numeric: true },
-          { label: "Descarte", numeric: true },
+          ...(pub
+            ? []
+            : [
+                { label: "Doações recebidas", numeric: true },
+                { label: "Brindes nas barracas", numeric: true },
+                { label: "Doado avulso", numeric: true },
+                { label: "Descarte", numeric: true },
+              ]),
         ],
         rows: areaRows,
-        total: ["Total", "", "", ...[3, 4, 5, 6, 7].map((c) => sum(areaRows, c))],
+        total: ["Total", "", "", ...areaTotals.map((c) => sum(areaRows, c))],
       },
       {
         title: "Itens entregues por categoria",
@@ -289,7 +386,8 @@ export async function buildEventReport(user: CurrentUser, eventId: string): Prom
 // Movimentação por período
 // ---------------------------------------------------------------------------
 
-export async function buildPeriodReport(user: CurrentUser, from: string, to: string): Promise<Report> {
+export async function buildPeriodReport(user: CurrentUser, from: string, to: string, pub?: ReportPublic): Promise<Report> {
+  if (pub) return buildPeriodDeliveries(user, from, to, pub);
   const areas = stockAreasFor(user);
   const rows = areas.length
     ? await db
@@ -327,7 +425,14 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
     return [AREA_LABELS[area as StockArea], category, entradas, entregas, barracas, doado, descarte, ajuste, entradas - entregas - barracas - doado - descarte + ajuste];
   });
 
-  const svc = await servicesTable(user, sql`${localDate(services.createdAt)} between ${from} and ${to}`);
+  const svcPeriod = sql`${localDate(services.createdAt)} between ${from} and ${to}`;
+  const [svc, split] = await Promise.all([
+    servicesTable(user, svcPeriod),
+    publicSplitTable(user, {
+      distributions: sql`${localDate(distributions.createdAt)} between ${from} and ${to}`,
+      services: svcPeriod,
+    }),
+  ]);
 
   return {
     title: REPORT_TYPES.periodo,
@@ -341,6 +446,7 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
       ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
     ],
     tables: [
+      split,
       ...(svc ? [svc.table] : []),
       {
         title: "Por categoria",
@@ -358,6 +464,64 @@ export async function buildPeriodReport(user: CurrentUser, from: string, to: str
         rows: table,
         total: ["Total", "", ...[2, 3, 4, 5, 6, 7, 8].map((c) => sum(table, c))],
         empty: "Nenhuma movimentação no período.",
+      },
+    ],
+  };
+}
+
+// Período com público escolhido: só o que foi entregue a esse público (entradas, descarte e ajustes são do
+// estoque, não de uma família, então ficam no relatório sem filtro).
+async function buildPeriodDeliveries(user: CurrentUser, from: string, to: string, pub: ReportPublic): Promise<Report> {
+  const areas = stockAreasFor(user);
+  const where = and(
+    areas.length ? inArray(distributions.area, areas) : sql`false`,
+    sql`${localDate(distributions.createdAt)} between ${from} and ${to}`,
+    publicWhere(distributions.familyId, pub),
+  );
+  const [rows, [totals], svc] = await Promise.all([
+    db
+      .select({
+        area: categories.area,
+        category: categories.name,
+        items: sql<number>`sum(${distributionLines.quantity})::int`,
+        families: sql<number>`count(distinct ${distributions.familyId})::int`,
+      })
+      .from(distributionLines)
+      .innerJoin(distributions, eq(distributions.id, distributionLines.distributionId))
+      .innerJoin(items, eq(items.id, distributionLines.itemId))
+      .innerJoin(categories, eq(categories.id, items.categoryId))
+      .where(where)
+      .groupBy(categories.area, categories.name)
+      .orderBy(asc(categories.area), asc(categories.name)),
+    db.select({ families: sql<number>`count(distinct ${distributions.familyId})::int` }).from(distributions).where(where),
+    servicesTable(
+      user,
+      and(sql`${localDate(services.createdAt)} between ${from} and ${to}`, publicWhere(services.familyId, pub)),
+    ),
+  ]);
+  const table: Cell[][] = rows.map((r) => [AREA_LABELS[r.area], r.category, r.families, r.items]);
+
+  return {
+    title: REPORT_TYPES.periodo,
+    subtitle: `De ${formatDate(from)} a ${formatDate(to)}${pubSuffix(pub)}`,
+    tiles: [
+      { label: "Famílias com entrega", value: totals.families },
+      { label: "Itens entregues", value: sum(table, 3) },
+      ...(svc ? [{ label: "Atendimentos", value: svc.total }] : []),
+    ],
+    tables: [
+      ...(svc ? [svc.table] : []),
+      {
+        title: "Entregues por categoria",
+        columns: [
+          { label: "Área" },
+          { label: "Categoria" },
+          { label: "Famílias", numeric: true },
+          { label: "Itens", numeric: true },
+        ],
+        rows: table,
+        total: ["Total", "", "", sum(table, 3)],
+        empty: "Nenhuma entrega no período.",
       },
     ],
   };
@@ -455,6 +619,7 @@ export async function buildFamiliesReport(
   from: string,
   to: string,
   onlyWithout: boolean,
+  pub?: ReportPublic,
 ): Promise<Report> {
   const inPeriod = sql`${localDate(distributions.createdAt)} between ${from} and ${to}`;
   const qty = (area: StockArea) =>
@@ -465,6 +630,7 @@ export async function buildFamiliesReport(
       code: families.code,
       responsible: sql<string | null>`(select ${people.fullName} from ${people} where ${people.familyId} = ${families.id} and ${people.isResponsible} limit 1)`,
       neighborhood: families.neighborhood,
+      member: IS_MEMBER,
       roupas: qty("ROUPAS"),
       kids: qty("KIDS"),
       cestas: sql<number>`count(distinct ${distributions.id}) filter (where ${distributions.area} = 'CESTAS' and ${inPeriod})::int`,
@@ -474,6 +640,7 @@ export async function buildFamiliesReport(
     .from(families)
     .leftJoin(distributions, eq(distributions.familyId, families.id))
     .leftJoin(distributionLines, eq(distributionLines.distributionId, distributions.id))
+    .where(publicWhere(families.id, pub))
     .groupBy(families.id)
     .orderBy(asc(families.code));
 
@@ -487,11 +654,12 @@ export async function buildFamiliesReport(
     r.kids,
     r.cestas,
     r.last ? formatDate(r.last) : "Nunca",
+    r.member ? "Membro" : "Visitante",
   ]);
 
   return {
     title: REPORT_TYPES.familias,
-    subtitle: `De ${formatDate(from)} a ${formatDate(to)}${onlyWithout ? " · só sem atendimento" : ""}`,
+    subtitle: `De ${formatDate(from)} a ${formatDate(to)}${onlyWithout ? " · só sem atendimento" : ""}${pubSuffix(pub)}`,
     tiles: [
       { label: "Famílias cadastradas", value: rows.length },
       { label: "Atendidas no período", value: served },
@@ -508,9 +676,10 @@ export async function buildFamiliesReport(
           { label: "Kids (itens)", numeric: true },
           { label: "Cestas", numeric: true },
           { label: "Última entrega" },
+          { label: "Público" },
         ],
         rows: table,
-        total: ["", "Total", "", sum(table, 3), sum(table, 4), sum(table, 5), ""],
+        total: ["", "Total", "", sum(table, 3), sum(table, 4), sum(table, 5), "", ""],
         empty: "Nenhuma família.",
       },
     ],
@@ -594,7 +763,7 @@ export async function buildSurveyReport(
   };
 }
 
-export type ReportParams = { evento?: string; de?: string; ate?: string; sem?: string };
+export type ReportParams = { evento?: string; de?: string; ate?: string; sem?: string; publico?: string };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // Lê os filtros da URL (com padrões) e monta o relatório. Usado pela tela e pela planilha.
@@ -602,13 +771,15 @@ export async function resolveReport(user: CurrentUser, type: ReportType, params:
   const today = todayIso();
   const from = params.de && ISO.test(params.de) ? params.de : `${today.slice(0, 7)}-01`;
   const to = params.ate && ISO.test(params.ate) ? params.ate : today;
+  // Vazio ou desconhecido = todos (visitantes e membros juntos).
+  const pub = params.publico && Object.hasOwn(REPORT_PUBLICS, params.publico) ? (params.publico as ReportPublic) : undefined;
 
   if (type === "evento") {
     const list = await listReportEvents();
     const eventId = list.find((e) => e.id === params.evento)?.id ?? list.find((e) => e.active)?.id ?? list[0]?.id;
-    return { events: list, eventId, from, to, report: eventId ? await buildEventReport(user, eventId) : null };
+    return { events: list, eventId, from, to, report: eventId ? await buildEventReport(user, eventId, pub) : null };
   }
-  if (type === "periodo") return { from, to, report: await buildPeriodReport(user, from, to) };
+  if (type === "periodo") return { from, to, report: await buildPeriodReport(user, from, to, pub) };
   if (type === "estoque") return { from, to, report: await buildStockReport(user) };
   if (type === "satisfacao") {
     const list = await listReportEvents();
@@ -618,5 +789,5 @@ export async function resolveReport(user: CurrentUser, type: ReportType, params:
     return { events: list, eventId, from, to, report: eventId ? await buildSurveyReport(eventId, list) : null };
   }
   if (!canSeeFamilyReport(user)) return { from, to, report: null };
-  return { from, to, report: await buildFamiliesReport(user, from, to, params.sem === "1") };
+  return { from, to, report: await buildFamiliesReport(user, from, to, params.sem === "1", pub) };
 }

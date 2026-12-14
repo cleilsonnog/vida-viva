@@ -98,6 +98,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
             ) : (
               <Badge tone="emerald">Ficha completa</Badge>
             )}
+            {family.churchMemberAt && <Badge tone="sky">Membro da igreja</Badge>}
           </div>
         </div>
         <div className={`flex flex-wrap items-start justify-end gap-2 ${anonymized ? "hidden" : ""}`}>

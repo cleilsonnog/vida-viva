@@ -172,6 +172,10 @@ export const families = pgTable(
     consentCollectedBy: uuid("consent_collected_by").references(() => users.id),
     firstEventId: uuid("first_event_id").references(() => events.id),
     createdBy: uuid("created_by").references(() => users.id),
+    // Membro da igreja (dez/2026): separa membros de visitantes nos relatórios. Vazio = visitante.
+    // Revela religião (dado sensível, LGPD): só marca quem declarou e autorizou; quem marcou fica gravado.
+    churchMemberAt: timestamp("church_member_at", { withTimezone: true }),
+    churchMemberBy: uuid("church_member_by").references(() => users.id),
     // Dados pessoais apagados a pedido da família (LGPD): a ficha fica só com números (entregas, presenças).
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
     anonymizedBy: uuid("anonymized_by").references(() => users.id),
