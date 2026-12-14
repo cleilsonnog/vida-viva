@@ -236,26 +236,23 @@ async function Tiles({
   const fmt = (n: number) => n.toLocaleString("pt-BR");
   return (
     <div className={`grid grid-cols-2 gap-4 ${t.baskets ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-4"}`}>
-      <Tile
+      <SplitTile
         label="Famílias presentes"
-        value={eventId ? fmt(t.served) : "—"}
+        visitors={eventId ? fmt(t.served - t.servedMembers) : "—"}
+        members={eventId ? fmt(t.servedMembers) : "—"}
         hint={
           eventId
-            ? [
-                t.servedMembers ? `${fmt(t.served - t.servedMembers)} visitantes · ${fmt(t.servedMembers)} membros` : null,
-                t.servedPeople ? `${fmt(t.servedPeople)} pessoas informadas` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "no evento ativo"
+            ? `${fmt(t.served)} no total${t.servedPeople ? ` · ${fmt(t.servedPeople)} pessoas informadas` : ""}`
             : "sem evento ativo"
         }
         icon={Users}
         color="var(--color-area-cadastro)"
       />
-      <Tile
-        label="Entregues hoje"
-        value={fmt(t.deliveredToday)}
-        hint={t.deliveredTodayMembers ? `itens · ${fmt(t.deliveredTodayMembers)} para membros` : "itens"}
+      <SplitTile
+        label="Itens entregues hoje"
+        visitors={fmt(t.deliveredToday - t.deliveredTodayMembers)}
+        members={fmt(t.deliveredTodayMembers)}
+        hint={`${fmt(t.deliveredToday)} no total`}
         icon={PackageCheck}
         color="var(--color-area-roupas)"
       />
@@ -291,6 +288,56 @@ async function Tiles({
         color="var(--color-area-acompanhamento)"
       />
     </div>
+  );
+}
+
+// Cartão com visitantes e membros da igreja lado a lado (dez/2026: não misturar os dois públicos).
+function SplitTile({
+  label,
+  visitors,
+  members,
+  hint,
+  icon: Icon,
+  color,
+}: {
+  label: string;
+  visitors: string;
+  members: string;
+  hint?: string;
+  icon: LucideIcon;
+  color: string;
+}) {
+  return (
+    <Card className="gap-2 py-4">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-4">
+        <CardDescription className="font-medium text-foreground/80">
+          {label}
+        </CardDescription>
+        <span
+          className="flex size-9 items-center justify-center rounded-lg"
+          style={{
+            background: `color-mix(in oklab, ${color} 14%, transparent)`,
+            color,
+          }}
+        >
+          <Icon className="size-5" />
+        </span>
+      </CardHeader>
+      <CardContent className="px-4">
+        <dl className="grid grid-cols-2 gap-2">
+          {/* Rótulo antes do número no HTML (leitor de tela); na tela o número fica em cima. */}
+          <div className="flex flex-col-reverse">
+            <dt className="text-xs font-medium text-muted-foreground">Visitantes</dt>
+            <dd className="text-3xl font-semibold tabular-nums tracking-tight">{visitors}</dd>
+          </div>
+          <div className="flex flex-col-reverse border-l pl-3">
+            <dt className="text-xs font-medium text-muted-foreground">Membros</dt>
+            <dd className="text-3xl font-semibold tabular-nums tracking-tight">{members}</dd>
+          </div>
+        </dl>
+        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
   );
 }
 
