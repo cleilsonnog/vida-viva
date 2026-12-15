@@ -41,16 +41,20 @@ export function DeliveryForm({
 
   // Filtros em listas de escolha (dez/2026): a fileira de botões de categoria não cabia no celular.
   // Público = as mesmas abas da tela do estoque; as categorias seguem o público escolhido.
-  const count = (list: Item[], key: (i: Item) => string) =>
-    list.reduce((m, i) => m.set(key(i), (m.get(key(i)) ?? 0) + 1), new Map<string, number>());
+  // Os números são PEÇAS (soma do saldo), como na tela do estoque: contar cartões (variantes) dava
+  // "Feminino adulto (41)" com 3.191 peças e parecia faltar estoque.
+  const pieces = (list: Item[], key: (i: Item) => string) =>
+    list.reduce((m, i) => m.set(key(i), (m.get(key(i)) ?? 0) + i.balance), new Map<string, number>());
+  const sumPieces = (list: Item[]) => list.reduce((s, i) => s + i.balance, 0);
+  const fmt = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "peça" : "peças"}`;
   const audienceOptions = useMemo(() => {
-    const n = count(items, (i) => i.audience);
-    return Object.fromEntries(STOCK_AUDIENCES.filter((a) => n.has(a.key)).map((a) => [a.key, `${a.label} (${n.get(a.key)})`]));
+    const n = pieces(items, (i) => i.audience);
+    return Object.fromEntries(STOCK_AUDIENCES.filter((a) => n.has(a.key)).map((a) => [a.key, `${a.label} · ${fmt(n.get(a.key)!)}`]));
   }, [items]);
   const inAudience = audience ? items.filter((i) => i.audience === audience) : items;
-  const categoryCounts = count(inAudience, (i) => i.categoryName);
+  const categoryCounts = pieces(inAudience, (i) => i.categoryName);
   const categoryOptions = Object.fromEntries(
-    [...categoryCounts.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((c) => [c, `${c} (${categoryCounts.get(c)})`]),
+    [...categoryCounts.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((c) => [c, `${c} · ${fmt(categoryCounts.get(c)!)}`]),
   );
   // Trocou o público e a categoria não existe nele: volta para todas.
   const activeCategory = categoryCounts.has(category) ? category : "";
@@ -123,7 +127,7 @@ export function DeliveryForm({
                     id="filtro-publico"
                     value={audience}
                     onChange={(e) => setAudience(e.target.value)}
-                    placeholder={`Todos (${items.length})`}
+                    placeholder={`Todos · ${fmt(sumPieces(items))}`}
                     options={audienceOptions}
                   />
                 </Field>
@@ -133,13 +137,15 @@ export function DeliveryForm({
                   id="filtro-categoria"
                   value={activeCategory}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder={`Todas (${inAudience.length})`}
+                  placeholder={`Todas · ${fmt(sumPieces(inAudience))}`}
                   options={categoryOptions}
                 />
               </Field>
             </div>
             <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600" aria-live="polite">
-              {shown.length} {shown.length === 1 ? "produto" : "produtos"}
+              <span>
+                {fmt(sumPieces(shown))} em {shown.length} {shown.length === 1 ? "produto" : "produtos"}
+              </span>
               {filtered && (
                 <button
                   type="button"
