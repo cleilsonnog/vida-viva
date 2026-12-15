@@ -86,6 +86,10 @@ async function Sheets() {
           </li>
           <li>Comece pelos cadastros: a família nova só ganha o nº da ficha ao ser digitada. Anote o nº na folha.</li>
           <li>Sem o nº da ficha, procure pelo nome ou pelo telefone anotados.</li>
+          <li>
+            Nascimento: se na folha estiver só a idade (ex.: &quot;8 anos&quot;), use &quot;Só a idade&quot;; se estiver
+            &quot;NS&quot; ou em branco porque não sabiam, use &quot;Não sabe&quot;.
+          </li>
           <li>Entrega que passar do limite (ou cesta sem inscrição ativa): o coordenador libera ao digitar, com o motivo.</li>
           <li>
             Marque a coluna ✓ de cada linha digitada e entregue as folhas à coordenação: elas têm dados pessoais (guardar em

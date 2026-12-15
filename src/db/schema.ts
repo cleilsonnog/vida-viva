@@ -48,6 +48,9 @@ export const housingEnum = pgEnum("housing", [
   "OUTRO",
 ]);
 export const genderEnum = pgEnum("gender", ["FEMININO", "MASCULINO"]);
+// Como o nascimento foi informado (dez/2026). Vazio = data exata (ou não preenchida em ficha antiga).
+// IDADE: só a idade, birth_date é estimada. NAO_SABE: a pessoa não soube informar.
+export const birthDateKindEnum = pgEnum("birth_date_kind", ["IDADE", "NAO_SABE"]);
 export const relationshipEnum = pgEnum("relationship", [
   "RESPONSAVEL",
   "CONJUGE",
@@ -226,6 +229,7 @@ export const people = pgTable(
     // estados diferentes. Mesmo cuidado do CPF: inteiro só o Cadastro vê.
     rg: text("rg"),
     birthDate: date("birth_date"),
+    birthDateKind: birthDateKindEnum("birth_date_kind"),
     gender: genderEnum("gender"),
     relationship: relationshipEnum("relationship").notNull().default("OUTRO"),
     isResponsible: boolean("is_responsible").notNull().default(false),

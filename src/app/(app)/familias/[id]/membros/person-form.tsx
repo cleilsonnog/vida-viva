@@ -2,6 +2,7 @@
 
 import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { ActionForm } from "@/components/action-form";
+import { BirthDateField } from "@/components/birth-date-field";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
 import { formatCpf } from "@/lib/text";
@@ -13,6 +14,7 @@ type Person = {
   cpf: string | null;
   rg: string | null;
   birthDate: string | null;
+  birthDateKind: "IDADE" | "NAO_SABE" | null;
   gender: keyof typeof GENDER_LABELS | null;
   relationship: keyof typeof RELATIONSHIP_LABELS;
   isResponsible: boolean;
@@ -69,10 +71,8 @@ export function PersonForm({
               <Input id="rg" name="rg" autoCapitalize="characters" autoComplete="off" defaultValue={person?.rg ?? ""} />
             </Field>
           )}
-          <Field label="Data de nascimento" htmlFor="birthDate" errors={e.birthDate}>
-            {/* Pessoa nova: obrigatório; editar quem já existe, não (fichas antigas sem a data). */}
-            <Input id="birthDate" name="birthDate" type="date" required={!person} defaultValue={person?.birthDate ?? ""} />
-          </Field>
+          {/* Pessoa nova: obrigatório (data, idade ou "não sabe"); editar quem já existe, não (fichas antigas sem a data). */}
+          <BirthDateField id="birthDate" required={!person} errors={e} defaultValue={person} />
           <Field label="Gênero" htmlFor="gender" errors={e.gender}>
             <Select
               id="gender"

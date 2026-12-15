@@ -203,7 +203,7 @@ function RegistrationSheet({ eventLine }: { eventLine: string }) {
       <div className="grid gap-x-4 gap-y-1">
         <Line label="Nome completo *" />
         <div className="grid grid-cols-[1.1fr_1.1fr_1.4fr] gap-x-4">
-          <Line label="Nascimento * ___/___/______" className="[&>span:last-child]:hidden" />
+          <Line label="Nasc. ou idade * ___/___/______" className="[&>span:last-child]:hidden" />
           <div className="flex items-end gap-2 whitespace-nowrap pb-0.5">
             Gênero *
             <span className="inline-flex items-center gap-1">
@@ -249,7 +249,8 @@ function RegistrationSheet({ eventLine }: { eventLine: string }) {
             <th className="border border-stone-600 px-1" />
             <th className="border border-stone-600 px-1">Nome completo *</th>
             <th className="border border-stone-600 px-1">Parentesco</th>
-            <th className="border border-stone-600 px-1">Nascimento *</th>
+            {/* Sem a data (dez/2026): escrever a idade ou "NS" (não sabe). */}
+            <th className="border border-stone-600 px-1">Nasc./idade *</th>
             <th className="border border-stone-600 px-1">Gênero *</th>
           </tr>
         </thead>

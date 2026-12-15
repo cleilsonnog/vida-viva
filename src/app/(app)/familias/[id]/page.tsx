@@ -33,7 +33,7 @@ import { getPresenceMap, listFamilyAttendances } from "@/lib/data/attendance";
 import { getActiveEvent } from "@/lib/data/events";
 import { listFamilyServices } from "@/lib/data/services";
 import { listFamilyDistributions } from "@/lib/data/stock";
-import { ageFrom, eventLabel, formatCpf, formatDate, formatPhone, isUuid } from "@/lib/text";
+import { ageLabel, eventLabel, formatCpf, formatDate, formatPhone, isUuid } from "@/lib/text";
 import { EnrollmentActions } from "../../programa-cestas/enrollment-actions";
 import { EnrollmentForm } from "../../programa-cestas/enrollment-form";
 import { PresenceControl } from "@/components/presence-control";
@@ -174,7 +174,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
         </div>
         <ul className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
           {family.people.map((p) => {
-            const age = ageFrom(p.birthDate);
+            const age = ageLabel(p.birthDate, p.birthDateKind);
             const sizes = [
               p.shirtSize && `Camisa ${p.shirtSize}`,
               p.pantsSize && `Calça ${p.pantsSize}`,
@@ -191,7 +191,7 @@ async function FamilyDetail({ params }: PageProps<"/familias/[id]">) {
                   </p>
                   <p className="text-sm text-stone-600">
                     {[
-                      age !== null && `${age} ${age === 1 ? "ano" : "anos"}`,
+                      age,
                       p.gender && GENDER_LABELS[p.gender],
                       p.cpf && `CPF ${seeCpf ? formatCpf(p.cpf) : p.cpf}`,
                       // RG fora do Cadastro já chega mascarado do getFamily.

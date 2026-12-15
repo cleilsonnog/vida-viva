@@ -88,6 +88,22 @@ export function ageFrom(birthDate: string | null | undefined, today = todayIso()
   return age;
 }
 
+// Só a idade (a mãe não sabia a data): nascimento estimado no meio do ano de idade. Assim a idade
+// calculada bate com a informada e cresce sozinha nos próximos anos.
+export function estimateBirthDate(age: number, today = todayIso()): string {
+  const [y, m, d] = today.split("-").map(Number);
+  return new Date(Date.UTC(y - age, m - 1 - 6, d)).toISOString().slice(0, 10);
+}
+
+// Idade para mostrar: "8 anos", "8 anos (aprox.)" (só a idade) ou "idade não informada" (não sabe).
+export function ageLabel(birthDate: string | null | undefined, kind?: "IDADE" | "NAO_SABE" | null): string | null {
+  if (kind === "NAO_SABE") return "idade não informada";
+  const age = ageFrom(birthDate);
+  if (age === null) return null;
+  const text = `${age} ${age === 1 ? "ano" : "anos"}`;
+  return kind === "IDADE" ? `${text} (aprox.)` : text;
+}
+
 export function todayIso(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }

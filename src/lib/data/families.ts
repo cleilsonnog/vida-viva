@@ -133,6 +133,7 @@ export async function findPossibleDuplicates(fullNames: string[], conn: Tx | typ
       personId: people.id,
       fullName: people.fullName,
       birthDate: people.birthDate,
+      birthDateKind: people.birthDateKind,
       familyId: people.familyId,
       familyCode: families.code,
       sameRg: docs.length ? sql<boolean>`${inArray(people.rg, docs)}` : sql<boolean>`false`,

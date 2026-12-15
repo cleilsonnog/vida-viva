@@ -21,7 +21,7 @@ import {
   fieldErrors,
   followUpSchema,
   newPersonSchema,
-  personSchema,
+  editPersonSchema,
   registrationSchema,
   socialSchema,
   type FormState,
@@ -31,7 +31,7 @@ const CPF_TAKEN = "Este CPF já está cadastrado em outra ficha.";
 
 export type RegistrationState =
   | (NonNullable<FormState> & {
-      duplicates?: { fullName: string; birthDate: string | null; familyId: string; familyCode: number; sameRg: boolean }[];
+      duplicates?: { fullName: string; birthDate: string | null; birthDateKind: "IDADE" | "NAO_SABE" | null; familyId: string; familyCode: number; sameRg: boolean }[];
       existingFamilyId?: string;
     })
   | undefined;
@@ -60,8 +60,8 @@ export async function registerFamily(
 
   // No rápido, os campos escondidos da ficha completa podem ter vindo preenchidos: ficam de fora.
   // Responsável: CPF e RG nos dois modos. Membros: documentos e tamanhos só no completo.
-  const { fullName, cpf, rg, birthDate, gender } = input.responsible;
-  const responsible = complete ? input.responsible : { fullName, cpf, rg, birthDate, gender };
+  const { fullName, cpf, rg, birthDate, birthDateKind, gender } = input.responsible;
+  const responsible = complete ? input.responsible : { fullName, cpf, rg, birthDate, birthDateKind, gender };
   const members = input.members.map(({ cpf, rg, shirtSize, pantsSize, shoeSize, ...basics }) =>
     complete ? { ...basics, cpf, rg, shirtSize, pantsSize, shoeSize } : basics,
   );
@@ -304,7 +304,7 @@ export async function savePerson(
     return { message: "Só o Cadastro ou um coordenador altera uma pessoa já cadastrada. Peça a eles." };
   }
   // Pessoa nova: nascimento e gênero obrigatórios; edição de quem já existe, não.
-  const parsed = (personId ? personSchema : newPersonSchema).safeParse(formToObject(formData));
+  const parsed = (personId ? editPersonSchema : newPersonSchema).safeParse(formToObject(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const input = parsed.data;
 
@@ -520,7 +520,7 @@ export async function anonymizeFamily(familyId: string, _state: FormState, formD
       .where(eq(families.id, familyId));
     await tx
       .update(people)
-      .set({ fullName: REMOVED_NAME, searchName: "", cpf: null, rg: null, birthDate: null, notes: null, shirtSize: null, pantsSize: null, shoeSize: null })
+      .set({ fullName: REMOVED_NAME, searchName: "", cpf: null, rg: null, birthDate: null, birthDateKind: null, notes: null, shirtSize: null, pantsSize: null, shoeSize: null })
       .where(eq(people.familyId, familyId));
     // Visitas e ligações são só texto sobre a família: saem inteiras.
     await tx.delete(followUps).where(eq(followUps.familyId, familyId));

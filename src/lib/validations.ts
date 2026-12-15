@@ -15,6 +15,7 @@ import {
   AGE_GROUPS,
   AREA_ROLES,
   AREAS,
+  BIRTH_DATE_KINDS,
   FOLLOW_UP_TYPES,
   GENDERS,
   HOUSING,
@@ -23,7 +24,7 @@ import {
   RELATIONSHIPS,
   SIZE_TYPES,
 } from "./constants";
-import { isValidCpf, normalizeRg, onlyDigits, todayIso } from "./text";
+import { ageFrom, estimateBirthDate, isValidCpf, normalizeRg, onlyDigits, todayIso } from "./text";
 
 // Mensagens padrão do Zod em português.
 z.config(z.locales.ptBR());
@@ -49,14 +50,40 @@ const optionalDate = z
   .transform((v) => v || null)
   .refine((v) => !v || v <= todayIso(), "Data no futuro");
 
-// Obrigatórios do responsável no cadastro (nov/2026): sem eles a ficha não serve para separar roupas
-// por idade e gênero nem para achar a família de novo.
-const requiredBirthDate = z
-  .string({ error: "Informe a data de nascimento" })
-  .trim()
-  .min(1, "Informe a data de nascimento")
-  .pipe(z.iso.date({ error: "Data inválida" }))
-  .refine((v) => v <= todayIso(), "Data no futuro");
+// Nascimento (dez/2026): data, só a idade ou "não sabe" (a mãe que não sabe a data do filho, o filho da amiga).
+// O formulário manda os três campos; a action grava só birthDate + birthDateKind (resolveBirth).
+const age = z.preprocess(
+  (v) => (v === "" || v == null ? null : Number(v)),
+  z.number({ error: "Idade inválida" }).int("Idade em anos, sem vírgula").min(0, "Idade inválida").max(120, "Idade inválida").nullable(),
+);
+const birthFields = {
+  birthDate: optionalDate,
+  birthDateKind: optionalEnum(BIRTH_DATE_KINDS),
+  age,
+};
+type BirthInput = { birthDate: string | null; birthDateKind: (typeof BIRTH_DATE_KINDS)[number] | null; age: number | null };
+
+const MISSING_BIRTH = "Informe a data de nascimento (ou a idade, ou marque “Não sabe”)";
+
+// `required`: pessoa nova precisa de uma das três respostas; "só a idade" sempre pede a idade.
+function checkBirth(p: BirthInput, ctx: z.RefinementCtx, path: PropertyKey[], required: boolean) {
+  if (p.birthDateKind === "IDADE" && p.age === null) {
+    ctx.addIssue({ code: "custom", path: [...path, "age"], message: "Informe a idade" });
+  } else if (required && !p.birthDateKind && !p.birthDate) {
+    ctx.addIssue({ code: "custom", path: [...path, "birthDate"], message: MISSING_BIRTH });
+  }
+}
+
+// O que vai para o banco: só a idade vira data estimada (mantém a já gravada se a idade não mudou, para
+// salvar de novo não mexer no "aniversário"); "não sabe" fica sem data.
+export function resolveBirth<T extends BirthInput>({ age, ...p }: T): Omit<T, "age"> {
+  if (p.birthDateKind === "NAO_SABE") return { ...p, birthDate: null };
+  if (p.birthDateKind === "IDADE") {
+    const keep = p.birthDate && ageFrom(p.birthDate) === age;
+    return { ...p, birthDate: keep ? p.birthDate : estimateBirthDate(age!) };
+  }
+  return { ...p, birthDateKind: null };
+}
 
 const requiredText = (label: string, max: number) =>
   z
@@ -131,7 +158,7 @@ export const personSchema = z.object({
   fullName,
   cpf,
   rg,
-  birthDate: optionalDate,
+  ...birthFields,
   gender: optionalEnum(GENDERS),
   relationship: z.enum(RELATIONSHIPS).default("OUTRO"),
   shirtSize: optionalText(10),
@@ -141,30 +168,39 @@ export const personSchema = z.object({
 });
 export type PersonInput = z.infer<typeof personSchema>;
 
+// Editar quem já existe: nascimento opcional (fichas antigas), mas "só a idade" pede a idade.
+export const editPersonSchema = personSchema
+  .superRefine((v, ctx) => checkBirth(v, ctx, [], false))
+  .transform(resolveBirth);
+
 export const REGISTRATION_MODES = ["RAPIDO", "COMPLETO"] as const;
 
 const sizes = { shirtSize: true, pantsSize: true, shoeSize: true } as const;
 
 // Nascimento e gênero obrigatórios para toda pessoa nova (cadastro e "Adicionar pessoa"). Na edição de quem
 // já existe continuam opcionais (fichas antigas/importadas não têm e precisam poder ser corrigidas).
+// O nascimento é conferido no fim (checkBirth): data, só a idade ou "não sabe" valem.
 const requiredPersonFields = {
-  birthDate: requiredBirthDate,
   gender: z.enum(GENDERS, { error: "Escolha o gênero" }),
 };
+const birth = { birthDate: true, birthDateKind: true, age: true } as const;
 
 // Pessoa nova adicionada pela ficha.
-export const newPersonSchema = personSchema.extend(requiredPersonFields);
+export const newPersonSchema = personSchema
+  .extend(requiredPersonFields)
+  .superRefine((v, ctx) => checkBirth(v, ctx, [], true))
+  .transform(resolveBirth);
 
 // Pessoa no cadastro. CPF de membro e tamanhos só valem no modo completo (a action descarta no rápido).
 export const registrationMemberSchema = personSchema
-  .pick({ fullName: true, cpf: true, rg: true, relationship: true, ...sizes })
+  .pick({ fullName: true, cpf: true, rg: true, relationship: true, ...birth, ...sizes })
   .extend(requiredPersonFields);
 
 // Um schema para os dois modos: os campos da ficha completa são todos opcionais.
 export const registrationSchema = z.object({
   mode: z.enum(REGISTRATION_MODES).default("RAPIDO"),
   // Responsável: nome, nascimento, gênero e bairro obrigatórios; CPF e telefone opcionais.
-  responsible: personSchema.pick({ fullName: true, cpf: true, rg: true, ...sizes }).extend(requiredPersonFields),
+  responsible: personSchema.pick({ fullName: true, cpf: true, rg: true, ...birth, ...sizes }).extend(requiredPersonFields),
   phone,
   neighborhood: requiredText("o bairro", 80),
   street: optionalText(120),
@@ -177,6 +213,11 @@ export const registrationSchema = z.object({
   churchMember: checkbox,
   members: z.array(registrationMemberSchema).max(20, "Máximo de 20 membros"),
 })
+  // Nascimento de todos, nos dois modos: data, só a idade ou "não sabe".
+  .superRefine((v, ctx) => {
+    checkBirth(v.responsible, ctx, ["responsible"], true);
+    v.members.forEach((m, i) => checkBirth(m, ctx, ["members", i], true));
+  })
   // Cadastro completo: endereço obrigatório (só o ponto de referência é opcional).
   .superRefine((v, ctx) => {
     if (v.mode !== "COMPLETO") return;
@@ -186,7 +227,8 @@ export const registrationSchema = z.object({
       ["city", "Informe a cidade"],
     ] as const;
     for (const [field, message] of missing) if (!v[field]) ctx.addIssue({ code: "custom", path: [field], message });
-  });
+  })
+  .transform((v) => ({ ...v, responsible: resolveBirth(v.responsible), members: v.members.map(resolveBirth) }));
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
 // Situação social: editada pelo Acompanhamento (ficha) e no atendimento do Espaço Social.
@@ -200,7 +242,7 @@ export type SocialInput = z.infer<typeof socialSchema>;
 
 // Pessoa da casa na "Editar ficha" (só quem já existe: incluir e remover continuam na ficha).
 export const familyPersonSchema = personSchema
-  .pick({ fullName: true, cpf: true, rg: true, birthDate: true, gender: true, relationship: true, ...sizes })
+  .pick({ fullName: true, cpf: true, rg: true, gender: true, relationship: true, ...birth, ...sizes })
   .extend({ id: z.uuid() });
 
 // "Editar ficha" (Cadastro): contato, endereço e as pessoas da casa, como no cadastro completo.
@@ -218,6 +260,8 @@ export const familySchema = z
     people: z.array(familyPersonSchema).max(30).default([]),
   })
   .superRefine((v, ctx) => {
+    // "Só a idade" sempre pede a idade; data (ou idade, ou "não sabe") só ao marcar o cadastro como completo.
+    v.people.forEach((p, i) => checkBirth(p, ctx, ["people", i], v.markComplete));
     if (!v.markComplete) return;
     const required = [
       ["neighborhood", "Informe o bairro"],
@@ -227,10 +271,10 @@ export const familySchema = z
     ] as const;
     for (const [field, message] of required) if (!v[field]) ctx.addIssue({ code: "custom", path: [field], message });
     v.people.forEach((p, i) => {
-      if (!p.birthDate) ctx.addIssue({ code: "custom", path: ["people", i, "birthDate"], message: "Informe a data de nascimento" });
       if (!p.gender) ctx.addIssue({ code: "custom", path: ["people", i, "gender"], message: "Escolha o gênero" });
     });
-  });
+  })
+  .transform((v) => ({ ...v, people: v.people.map(resolveBirth) }));
 export type FamilyInput = z.infer<typeof familySchema>;
 
 export const followUpSchema = z.object({

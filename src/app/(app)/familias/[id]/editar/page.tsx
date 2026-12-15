@@ -38,6 +38,7 @@ async function EditFamily({ params }: { params: PageProps<"/familias/[id]/editar
           cpf: p.cpf,
           rg: p.rg,
           birthDate: p.birthDate,
+          birthDateKind: p.birthDateKind,
           gender: p.gender,
           relationship: p.relationship,
           isResponsible: p.isResponsible,

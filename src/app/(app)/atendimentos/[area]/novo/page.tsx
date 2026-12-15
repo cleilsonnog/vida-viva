@@ -9,7 +9,7 @@ import { AREA_LABELS, ENROLLMENT_LABELS, parseServiceArea } from "@/lib/constant
 import { listFamilyEnrollments } from "@/lib/data/baskets";
 import { getFamily } from "@/lib/data/families";
 import { listServiceTypes } from "@/lib/data/services";
-import { ageFrom, isUuid } from "@/lib/text";
+import { ageLabel, isUuid } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 import { registerService, registerSocialService } from "../../actions";
 import { ServiceForm } from "./service-form";
@@ -92,8 +92,8 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
           key={String(query.ok ?? "")}
           action={area === "SOCIAL" ? registerSocialService.bind(null, family.id) : registerService.bind(null, area, family.id)}
           people={family.people.map((p) => {
-            const age = ageFrom(p.birthDate);
-            return { id: p.id, label: `${p.fullName}${age !== null ? ` (${age} anos)` : ""}` };
+            const age = ageLabel(p.birthDate, p.birthDateKind);
+            return { id: p.id, label: `${p.fullName}${age ? ` (${age})` : ""}` };
           })}
           types={types}
           // Só os 4 campos do formulário: o resto da ficha (pessoas, acompanhamentos) não vai ao navegador.

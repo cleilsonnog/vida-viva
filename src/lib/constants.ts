@@ -78,6 +78,10 @@ export const HOUSING_LABELS: Record<(typeof HOUSING)[number], string> = {
   OUTRO: "Outro",
 };
 
+// Nascimento sem a data (dez/2026): só a idade (data estimada) ou "não sabe". Vale como resposta no obrigatório.
+export const BIRTH_DATE_KINDS = ["IDADE", "NAO_SABE"] as const;
+export type BirthDateKind = (typeof BIRTH_DATE_KINDS)[number];
+
 export const GENDERS = ["FEMININO", "MASCULINO"] as const;
 export const GENDER_LABELS: Record<(typeof GENDERS)[number], string> = {
   FEMININO: "Feminino",

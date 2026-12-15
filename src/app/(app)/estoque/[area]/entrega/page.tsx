@@ -21,7 +21,7 @@ import {
   listFamilyDeliveries,
   listRules,
 } from "@/lib/data/stock";
-import { ageFrom, formatDate, isUuid, todayIso } from "@/lib/text";
+import { ageLabel, formatDate, isUuid, todayIso } from "@/lib/text";
 import { searchSchema } from "@/lib/validations";
 import { deliver } from "../../actions";
 import { FamilySearch } from "@/components/family-search";
@@ -100,12 +100,12 @@ async function FamilyDelivery({
   const blocked = !perPerson && enrollment?.status !== "ATIVA" ? [basketBlockReason(enrollment?.status)] : undefined;
 
   const people = family.people.map((p) => {
-    const age = ageFrom(p.birthDate);
+    const age = ageLabel(p.birthDate, p.birthDateKind);
     const got = received.filter((r) => r.personId === p.id).reduce((s, r) => s + r.quantity, 0);
     return {
       id: p.id,
       name: p.fullName.split(" ")[0],
-      detail: [age !== null && `${age} anos`, got && `já levou ${got}`].filter(Boolean).join(" · "),
+      detail: [age, got && `já levou ${got}`].filter(Boolean).join(" · "),
       sizes: [
         p.shirtSize && `blusa ${p.shirtSize}`,
         p.pantsSize && `calça ${p.pantsSize}`,

@@ -4,10 +4,11 @@ import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import Link from "next/link";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { BirthDateField } from "@/components/birth-date-field";
 import { ChurchMemberField } from "@/components/church-member-field";
 import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { CONSENT_TEXT, GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
-import { formatDate } from "@/lib/text";
+import { ageFrom, formatDate } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { registerFamily } from "../actions";
 
@@ -86,9 +87,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
           <Field label="Telefone (WhatsApp)" htmlFor="phone" hint="Opcional" errors={errors.phone}>
             <Input id="phone" name="phone" type="tel" inputMode="tel" placeholder="(11) 91234-5678" />
           </Field>
-          <Field label="Data de nascimento" htmlFor="r-birth" errors={errors["responsible.birthDate"]}>
-            <Input id="r-birth" name="responsible.birthDate" type="date" required />
-          </Field>
+          <BirthDateField prefix="responsible." id="r-birth" required errors={errors} />
           <Field label="Gênero" htmlFor="r-gender" errors={errors["responsible.gender"]}>
             <Select id="r-gender" name="responsible.gender" options={GENDER_LABELS} placeholder="Escolha…" required />
           </Field>
@@ -154,9 +153,7 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
               <Input id={`m${key}-name`} name={`members.${i}.fullName`} required autoComplete="off" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Nascimento" htmlFor={`m${key}-birth`} errors={errors[`members.${i}.birthDate`]}>
-                <Input id={`m${key}-birth`} name={`members.${i}.birthDate`} type="date" required />
-              </Field>
+              <BirthDateField prefix={`members.${i}.`} id={`m${key}-birth`} label="Nascimento" required errors={errors} />
               <Field label="Gênero" htmlFor={`m${key}-gender`} errors={errors[`members.${i}.gender`]}>
                 <Select id={`m${key}-gender`} name={`members.${i}.gender`} options={GENDER_LABELS} placeholder="Escolha…" required />
               </Field>
@@ -214,7 +211,9 @@ export function RegistrationForm({ canComplete }: { canComplete: boolean }) {
                   {d.fullName}
                 </Link>{" "}
                 — ficha nº {d.familyCode}
-                {d.birthDate && `, nascido(a) em ${formatDate(d.birthDate)}`}
+                {d.birthDateKind === "IDADE"
+                  ? d.birthDate && `, cerca de ${ageFrom(d.birthDate)} anos`
+                  : d.birthDate && `, nascido(a) em ${formatDate(d.birthDate)}`}
                 {d.sameRg ? " · mesmo RG" : " · mesmo nome"}
               </li>
             ))}

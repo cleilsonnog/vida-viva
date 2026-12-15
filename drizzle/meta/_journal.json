@@ -148,6 +148,13 @@
       "when": 1797290886491,
       "tag": "0020_membro_igreja",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797293267708,
+      "tag": "0021_nascimento_idade",
+      "breakpoints": true
     }
   ]
 }

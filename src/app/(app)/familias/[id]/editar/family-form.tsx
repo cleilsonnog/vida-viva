@@ -3,6 +3,7 @@
 import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
+import { BirthDateField } from "@/components/birth-date-field";
 import { ChurchMemberField } from "@/components/church-member-field";
 import { Button, ButtonLink, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import { GENDER_LABELS, RELATIONSHIP_LABELS } from "@/lib/constants";
@@ -28,6 +29,7 @@ type Person = {
   cpf: string | null;
   rg: string | null;
   birthDate: string | null;
+  birthDateKind: "IDADE" | "NAO_SABE" | null;
   gender: keyof typeof GENDER_LABELS | null;
   relationship: keyof typeof RELATIONSHIP_LABELS;
   isResponsible: boolean;
@@ -101,9 +103,13 @@ export function FamilyForm({ family, people }: { family: Family; people: Person[
                 <Field label="RG" htmlFor={`p${i}-rg`} hint="Opcional" errors={err("rg")}>
                   <Input id={`p${i}-rg`} name={name("rg")} autoCapitalize="characters" autoComplete="off" defaultValue={p.rg ?? ""} />
                 </Field>
-                <Field label="Data de nascimento" htmlFor={`p${i}-birth`} errors={err("birthDate")}>
-                  <Input id={`p${i}-birth`} name={name("birthDate")} type="date" required={completing} defaultValue={p.birthDate ?? ""} />
-                </Field>
+                <BirthDateField
+                  prefix={`people.${i}.`}
+                  id={`p${i}-birth`}
+                  required={completing}
+                  errors={e}
+                  defaultValue={{ birthDate: p.birthDate, birthDateKind: p.birthDateKind }}
+                />
                 <Field label="Gênero" htmlFor={`p${i}-gender`} errors={err("gender")}>
                   <Select
                     id={`p${i}-gender`}
