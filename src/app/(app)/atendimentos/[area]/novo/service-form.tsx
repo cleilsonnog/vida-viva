@@ -26,7 +26,9 @@ export function ServiceForm({
   const [state, action, pending] = useSafeActionState(serviceAction, undefined);
   // Família de uma pessoa só: já vem escolhida.
   const [personId, setPersonId] = useState(people.length === 1 ? people[0].id : "");
-  const [typeId, setTypeId] = useState(types.length === 1 ? types[0].id : "");
+  // Vários serviços na mesma pessoa (corte + barba): cada um vira um atendimento.
+  const [typeIds, setTypeIds] = useState<string[]>(types.length === 1 ? [types[0].id] : []);
+  const toggle = (id: string) => setTypeIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const e = state?.errors ?? {};
 
   return (
@@ -45,32 +47,36 @@ export function ServiceForm({
         </Field>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-stone-700">Serviço</legend>
+          <legend className="text-sm font-medium text-stone-700">Serviços</legend>
+          <p className="text-sm text-stone-500">Marque todos os que a pessoa fez.</p>
           <div className="flex flex-wrap gap-2">
-            {types.map((t) => (
-              <label
-                key={t.id}
-                className={`flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm ring-1 ${
-                  typeId === t.id ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-800 ring-stone-300 hover:bg-stone-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="serviceTypeId"
-                  value={t.id}
-                  checked={typeId === t.id}
-                  onChange={() => setTypeId(t.id)}
-                  className="sr-only"
-                  required
-                />
-                {t.name}
-              </label>
-            ))}
+            {types.map((t) => {
+              const checked = typeIds.includes(t.id);
+              return (
+                <label
+                  key={t.id}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm ring-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600 ${
+                    checked ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-stone-800 ring-stone-300 hover:bg-stone-50"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    name="serviceTypeIds"
+                    value={t.id}
+                    checked={checked}
+                    onChange={() => toggle(t.id)}
+                    className="sr-only"
+                  />
+                  {checked && <span aria-hidden>✓</span>}
+                  {t.name}
+                </label>
+              );
+            })}
           </div>
-          {e.serviceTypeId && <p className="text-sm text-red-700">{e.serviceTypeId[0]}</p>}
+          {e.serviceTypeIds && <p className="text-sm text-red-700">{e.serviceTypeIds[0]}</p>}
         </fieldset>
 
-        {social && isBasketReferral(types.find((t) => t.id === typeId)?.name ?? "") &&
+        {social && types.some((t) => typeIds.includes(t.id) && isBasketReferral(t.name)) &&
           (basketStatus ? (
             <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               A família já está no programa de cestas ({basketStatus}). O atendimento fica registrado, mas não é criada
@@ -107,7 +113,11 @@ export function ServiceForm({
 
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-        {pending ? "Salvando…" : "Registrar atendimento"}
+        {pending
+          ? "Salvando…"
+          : typeIds.length > 1
+            ? `Registrar ${typeIds.length} serviços`
+            : "Registrar atendimento"}
       </Button>
     </ActionForm>
   );

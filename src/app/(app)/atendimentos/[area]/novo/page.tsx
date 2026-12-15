@@ -67,9 +67,8 @@ async function NewService({ params, searchParams }: PageProps<"/atendimentos/[ar
       {header}
       {query.ok && (
         <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-brand-900">
-          {area === "SOCIAL"
-            ? "Atendimento registrado e situação social salva."
-            : "Atendimento registrado. Pode registrar outra pessoa da família."}
+          {Number(query.n) > 1 ? `${Number(query.n)} serviços registrados` : "Atendimento registrado"}
+          {area === "SOCIAL" ? " e situação social salva." : ". Pode registrar outra pessoa da família."}
           {query.cesta === "indicada" && " Família indicada ao programa de cestas: a coordenação vai avaliar."}
           {query.cesta === "aberta" && " A família já tinha inscrição em aberto no programa de cestas; nenhuma nova foi criada."}
         </p>

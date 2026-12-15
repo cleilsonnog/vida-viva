@@ -475,7 +475,11 @@ export type BoothLinesInput = z.infer<typeof boothLinesSchema>;
 
 export const serviceSchema = z.object({
   personId: z.uuid("Escolha quem foi atendido"),
-  serviceTypeId: z.uuid("Escolha o serviço"),
+  // Vários serviços na mesma pessoa (dez/2026: corte + barba, sobrancelha + manicure): um atendimento por serviço.
+  serviceTypeIds: z.preprocess(
+    (v) => (v == null || v === "" ? [] : Array.isArray(v) ? [...new Set(v)] : [v]),
+    z.array(z.uuid("Serviço inválido")).min(1, "Escolha pelo menos um serviço").max(10, "Serviços demais"),
+  ),
   notes: optionalText(2000),
   // Só no Espaço Social, com o tipo "Indicação ao programa de cestas": vai para quem avalia.
   basketReason: optionalText(500),

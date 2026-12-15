@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -18,7 +18,7 @@ import { ANONYMIZED_MESSAGE, isAnonymized } from "@/lib/data/families";
 
 const slug = (area: ServiceArea) => area.toLowerCase();
 
-// Confere a pessoa (da família) e o serviço (ativo, da área) antes de gravar.
+// Confere a pessoa (da família) e os serviços (ativos, da área) antes de gravar.
 async function checkService(area: ServiceArea, familyId: string, formData: FormData) {
   const parsed = serviceSchema.safeParse(formToObject(formData));
   if (!parsed.success) {
@@ -34,18 +34,44 @@ async function checkService(area: ServiceArea, familyId: string, formData: FormD
     .where(and(eq(people.id, input.personId), eq(people.familyId, familyId)));
   if (!person) return { error: { errors: { personId: ["Pessoa não é desta família"] } } satisfies FormState };
 
-  const type = await db.query.serviceTypes.findFirst({
-    where: and(eq(serviceTypes.id, input.serviceTypeId), eq(serviceTypes.area, area), eq(serviceTypes.active, true)),
-    columns: { id: true, name: true },
-  });
-  if (!type) return { error: { errors: { serviceTypeId: ["Serviço inválido"] } } satisfies FormState };
+  const types = await db
+    .select({ id: serviceTypes.id, name: serviceTypes.name })
+    .from(serviceTypes)
+    .where(and(inArray(serviceTypes.id, input.serviceTypeIds), eq(serviceTypes.area, area), eq(serviceTypes.active, true)));
+  if (types.length !== input.serviceTypeIds.length) {
+    return { error: { errors: { serviceTypeIds: ["Serviço inválido"] } } satisfies FormState };
+  }
 
   const event = await getActiveEvent();
-  return {
-    row: { area, serviceTypeId: type.id, eventId: event?.id, familyId, personId: person.id, notes: input.notes },
-    typeName: type.name,
-    basketReason: input.basketReason,
-  };
+  // Um atendimento por serviço (os relatórios contam serviços). A observação fica só no primeiro,
+  // para não repetir o mesmo texto no histórico da família.
+  const rows = types.map((t, i) => ({
+    area,
+    serviceTypeId: t.id,
+    eventId: event?.id,
+    familyId,
+    personId: person.id,
+    notes: i === 0 ? input.notes : null,
+  }));
+  return { rows, eventId: event?.id, typeNames: types.map((t) => t.name), basketReason: input.basketReason };
+}
+
+// Grava os atendimentos, a presença e uma auditoria por atendimento (sem a observação, que é sigilosa).
+async function insertServices(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  area: ServiceArea,
+  familyId: string,
+  userId: string,
+  checked: { rows: Omit<typeof services.$inferInsert, "userId">[]; eventId: string | undefined },
+) {
+  const created = await tx
+    .insert(services)
+    .values(checked.rows.map((r) => ({ ...r, userId })))
+    .returning({ id: services.id });
+  await markPresent(tx, { familyId, eventId: checked.eventId, userId, via: "ATENDIMENTO" });
+  for (const row of created) {
+    await audit({ userId, action: "CREATE", entity: "service", entityId: row.id, details: { area, familyId } }, tx);
+  }
 }
 
 // Qualquer voluntário da área registra o atendimento que fez.
@@ -59,18 +85,10 @@ export async function registerService(
   const checked = await checkService(area, familyId, formData);
   if (checked.error) return checked.error;
 
-  await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(services)
-      .values({ ...checked.row, userId: user.id })
-      .returning({ id: services.id });
-    await markPresent(tx, { familyId, eventId: checked.row.eventId, userId: user.id, via: "ATENDIMENTO" });
-    // A observação não vai para a auditoria: é sigilosa.
-    await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area, familyId } }, tx);
-  });
+  await db.transaction((tx) => insertServices(tx, area, familyId, user.id, checked));
 
   revalidatePath(`/atendimentos/${slug(area)}`);
-  redirect(`/atendimentos/${slug(area)}/novo?familia=${familyId}&ok=1`);
+  redirect(`/atendimentos/${slug(area)}/novo?familia=${familyId}&ok=${Date.now()}&n=${checked.rows.length}`);
 }
 
 // Espaço Social: além do atendimento, revisa a situação social da família (renda, moradia,
@@ -87,15 +105,10 @@ export async function registerSocialService(familyId: string, _state: FormState,
   }
   if (checked.error) return checked.error;
   const social = socialColumns(socialParsed.data);
-  const referral = isBasketReferral(checked.typeName);
+  const referral = checked.typeNames.some(isBasketReferral);
 
   const basket = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(services)
-      .values({ ...checked.row, userId: user.id })
-      .returning({ id: services.id });
-    await markPresent(tx, { familyId, eventId: checked.row.eventId, userId: user.id, via: "ATENDIMENTO" });
-    await audit({ userId: user.id, action: "CREATE", entity: "service", entityId: row.id, details: { area: "SOCIAL", familyId } }, tx);
+    await insertServices(tx, "SOCIAL", familyId, user.id, checked);
     await saveSocialSituation(tx, familyId, social, user.id);
     if (!referral) return null;
     // "Indicação ao programa de cestas": já cria a indicação (em avaliação). Se a família já tem
@@ -117,7 +130,7 @@ export async function registerSocialService(familyId: string, _state: FormState,
   revalidatePath("/atendimentos/social");
   revalidatePath(`/familias/${familyId}`);
   if (basket) revalidatePath("/programa-cestas");
-  redirect(`/atendimentos/social/novo?familia=${familyId}&ok=1${basket ? `&cesta=${basket}` : ""}`);
+  redirect(`/atendimentos/social/novo?familia=${familyId}&ok=${Date.now()}&n=${checked.rows.length}${basket ? `&cesta=${basket}` : ""}`);
 }
 
 export async function createServiceType(area: ServiceArea, _state: FormState, formData: FormData): Promise<FormState> {
