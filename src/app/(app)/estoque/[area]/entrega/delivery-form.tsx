@@ -3,12 +3,13 @@
 import { useSafeActionState } from "@/hooks/use-safe-action-state";
 import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Button, Card, Field, FormMessage, Input } from "@/components/ui";
+import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
+import { STOCK_AUDIENCES, type StockAudience } from "@/lib/constants";
 import { normalizeName } from "@/lib/text";
 import type { DeliveryState } from "../../actions";
 
 type Person = { id: string; name: string; detail: string; sizes: string };
-type Item = { id: string; categoryName: string; variant: string; balance: number };
+type Item = { id: string; categoryName: string; variant: string; audience: StockAudience; balance: number };
 
 // Caixa: toca no produto para pôr no carrinho, ajusta a quantidade e finaliza.
 export function DeliveryForm({
@@ -34,13 +35,29 @@ export function DeliveryForm({
     () => new Map(!perPerson && items.length === 1 ? [[items[0].id, 1]] : []),
   );
   const [search, setSearch] = useState("");
+  const [audience, setAudience] = useState("");
   const [category, setCategory] = useState("");
   const errors = state?.errors ?? {};
 
-  const categories = useMemo(() => [...new Set(items.map((i) => i.categoryName))], [items]);
-  const shown = items.filter(
+  // Filtros em listas de escolha (dez/2026): a fileira de botões de categoria não cabia no celular.
+  // Público = as mesmas abas da tela do estoque; as categorias seguem o público escolhido.
+  const count = (list: Item[], key: (i: Item) => string) =>
+    list.reduce((m, i) => m.set(key(i), (m.get(key(i)) ?? 0) + 1), new Map<string, number>());
+  const audienceOptions = useMemo(() => {
+    const n = count(items, (i) => i.audience);
+    return Object.fromEntries(STOCK_AUDIENCES.filter((a) => n.has(a.key)).map((a) => [a.key, `${a.label} (${n.get(a.key)})`]));
+  }, [items]);
+  const inAudience = audience ? items.filter((i) => i.audience === audience) : items;
+  const categoryCounts = count(inAudience, (i) => i.categoryName);
+  const categoryOptions = Object.fromEntries(
+    [...categoryCounts.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")).map((c) => [c, `${c} (${categoryCounts.get(c)})`]),
+  );
+  // Trocou o público e a categoria não existe nele: volta para todas.
+  const activeCategory = categoryCounts.has(category) ? category : "";
+  const filtered = Boolean(audience || activeCategory || search);
+  const shown = inAudience.filter(
     (i) =>
-      (!category || i.categoryName === category) &&
+      (!activeCategory || i.categoryName === activeCategory) &&
       (!search || normalizeName(`${i.categoryName} ${i.variant}`).includes(normalizeName(search))),
   );
   const lines = items.filter((i) => cart.has(i.id));
@@ -59,8 +76,9 @@ export function DeliveryForm({
   }
 
   return (
-    <ActionForm action={action} className="grid gap-4 lg:grid-cols-[1fr_22rem] lg:items-start">
-      <div className="space-y-4">
+    // minmax(0, 1fr): a coluna dos produtos nunca fica mais larga que a tela (o carrinho não some à direita).
+    <ActionForm action={action} className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="min-w-0 space-y-4">
         {perPerson && people.length > 0 && (
           <Card className="space-y-3">
             <p className="text-sm font-medium text-stone-700">
@@ -90,7 +108,7 @@ export function DeliveryForm({
         )}
 
         {items.length > 6 && (
-          <div className="space-y-2">
+          <Card className="space-y-3">
             <Input
               type="search"
               value={search}
@@ -98,25 +116,49 @@ export function DeliveryForm({
               placeholder="Buscar produto: calça 40, feminino, tênis…"
               aria-label="Buscar produto"
             />
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {["", ...categories].map((c) => (
-                <button
-                  key={c || "todas"}
-                  type="button"
-                  onClick={() => setCategory(c)}
-                  aria-pressed={category === c}
-                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${
-                    category === c ? "bg-stone-800 text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"
-                  }`}
-                >
-                  {c || "Todas"}
-                </button>
-              ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Object.keys(audienceOptions).length > 1 && (
+                <Field label="Público" htmlFor="filtro-publico">
+                  <Select
+                    id="filtro-publico"
+                    value={audience}
+                    onChange={(e) => setAudience(e.target.value)}
+                    placeholder={`Todos (${items.length})`}
+                    options={audienceOptions}
+                  />
+                </Field>
+              )}
+              <Field label="Categoria" htmlFor="filtro-categoria">
+                <Select
+                  id="filtro-categoria"
+                  value={activeCategory}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder={`Todas (${inAudience.length})`}
+                  options={categoryOptions}
+                />
+              </Field>
             </div>
-          </div>
+            <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600" aria-live="polite">
+              {shown.length} {shown.length === 1 ? "produto" : "produtos"}
+              {filtered && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudience("");
+                    setCategory("");
+                    setSearch("");
+                  }}
+                  className="min-h-8 text-brand-800 underline underline-offset-2"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </p>
+          </Card>
         )}
 
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {/* Um por linha no celular estreito, mais colunas conforme a tela; com o carrinho ao lado (lg), menos. */}
+        <ul className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-3">
           {shown.length === 0 && <li className="col-span-full py-6 text-center text-stone-600">Nada encontrado.</li>}
           {shown.map((item) => {
             const inCart = cart.get(item.id) ?? 0;
@@ -127,12 +169,12 @@ export function DeliveryForm({
                   type="button"
                   onClick={() => change(item, 1)}
                   disabled={left === 0}
-                  className={`relative flex h-full w-full flex-col items-start gap-1 rounded-xl border bg-white p-3 text-left shadow-sm transition-colors disabled:opacity-50 ${
+                  className={`relative flex h-full w-full min-w-0 flex-col items-start gap-1 rounded-xl border bg-white p-3 pr-10 text-left shadow-sm transition-colors disabled:opacity-50 ${
                     inCart ? "border-brand-600 ring-2 ring-brand-600/20" : "border-stone-200 hover:border-brand-600"
                   }`}
                 >
-                  <span className="font-medium leading-tight">{item.categoryName}</span>
-                  <span className="text-sm text-stone-600">{item.variant}</span>
+                  <span className="font-medium leading-tight [overflow-wrap:anywhere]">{item.categoryName}</span>
+                  <span className="text-sm text-stone-600 [overflow-wrap:anywhere]">{item.variant}</span>
                   <span className={`mt-auto pt-1 text-xs ${left <= 2 ? "text-amber-700" : "text-stone-500"}`}>
                     {left === 0 ? "Esgotado" : `${left} em estoque`}
                   </span>
@@ -146,9 +188,24 @@ export function DeliveryForm({
             );
           })}
         </ul>
+
+        {/* Celular e tablet: o carrinho fica no fim da página; esta barra mostra o total e leva até ele. */}
+        {total > 0 && (
+          <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-xl border border-brand-600 bg-white/95 p-3 shadow-lg backdrop-blur lg:hidden">
+            <span className="text-sm font-medium">
+              {total} {total === 1 ? "item" : "itens"} no carrinho
+            </span>
+            <a
+              href="#carrinho"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
+            >
+              Ver carrinho e finalizar
+            </a>
+          </div>
+        )}
       </div>
 
-      <Card className="space-y-4 lg:sticky lg:top-4">
+      <Card id="carrinho" className="scroll-mt-20 space-y-4 lg:sticky lg:top-20">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-medium">Carrinho</h2>
           <span className="text-sm text-stone-600">

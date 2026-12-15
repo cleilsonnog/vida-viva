@@ -8,6 +8,7 @@ import {
   AREA_LABELS,
   basketBlockReason,
   describeVariant,
+  stockAudienceOf,
   parseStockArea,
   stockAreaSlug,
   type StockArea,
@@ -177,6 +178,7 @@ async function FamilyDelivery({
             id: i.itemId,
             categoryName: i.categoryName,
             variant: describeVariant(i),
+            audience: stockAudienceOf(i),
             balance: i.balance,
           }))}
           canOverride={isCoordinator(user, area)}

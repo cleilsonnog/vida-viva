@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import type { MouseEvent } from "react";
 
 // Telas com barra fixa embaixo (o botão cobriria o "Registrar"): ali ele não aparece.
-const HIDDEN = /\/barracas\/[^/]+\/(saida|devolucao|contador)$/;
+// Telas com barra fixa embaixo (o botão cobriria a ação principal).
+const HIDDEN = /\/barracas\/[^/]+\/(saida|devolucao|contador)$|\/estoque\/[^/]+\/entrega$/;
 
 // Botão flutuante de WhatsApp para dúvida ou sugestão. A mensagem já vai com o nome de quem
 // escreve e a tela onde estava, para quem recebe entender sem perguntar.

@@ -15,7 +15,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense>
         <SidebarLoader />
       </Suspense>
-      <SidebarInset>
+      {/* min-w-0: sem isso, uma fileira larga (categorias, abas) alargava a página inteira e o celular
+          "afastava o zoom" (dez/2026). Quem precisa rolar de lado rola só dentro da própria caixa. */}
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
@@ -24,7 +26,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         </header>
         {/* Folga embaixo para o botão de WhatsApp não cobrir o fim da página. */}
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">
           <Suspense>
             <EventWarning />
           </Suspense>
